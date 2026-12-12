@@ -88,7 +88,6 @@
   /* ---------- 02 カルテから開けるツール(ここに足す) ---------- */
   var TOOLS = [
     { name: '資金計画書作成ツール', url: 'https://kitazume3432.github.io/shikin-keikaku-tool/' },
-    { name: '仕様プレゼン作成ツール', url: 'https://kitazume3432.github.io/siryou-presen-tool/' },
     { name: '設計PJ管理ツール', url: 'https://kitazume3432.github.io/unified-project-tool/', noKarte: true }
   ];
 

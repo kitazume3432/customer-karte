@@ -126,7 +126,7 @@
     function card(id,title,x,act){var pc=Math.round(x.n/Math.max(1,x.t)*100);return '<button class="hc" data-act="'+act+'"><span class="ht">'+title+'</span><span class="hp">'+(x.started?pc+'%':'未着手')+'</span><span class="hb"><i style="width:'+(x.started?pc:0)+'%"></i></span><span class="hs">'+x.n+' / '+x.t+'</span></button>';}
     var sc=window.__schedule?window.__schedule(c):{};var next='';if(sc.items){var t=new Date();t.setHours(0,0,0,0);var up=sc.items.filter(function(x){return !x.done&&x.d>=t;})[0];var late=sc.items.filter(function(x){return x.late;});next=(late.length?'<span style="color:#c0563b">期限切れ '+late.length+'件</span>　':'')+(up?'次の期限:'+(up.d.getMonth()+1)+'/'+up.d.getDate()+' '+esc(up.label.replace(/\(.*\)/,'')):'');}
     return '<section class="hub"><h3><span class="no">★</span>このお客様の仕事<span style="margin-left:auto;font-size:12px;font-weight:400;color:var(--mute)">'+next+'</span></h3><div class="hcs">'+card('c','敷地調査',p.chosa,'chosa')+card('s','確認申請の入力',p.shinsei,'shinsei')+card('l','長期の仕様',p.choki,'shinsei')+card('d','申請書類の準備',p.docs,'shinsei')+'</div>'+
-      '<div class="tools" style="margin-top:10px"><button class="btn" data-act="docs">確認申請書・長期の書類を作る</button><button class="btn" data-act="rep">敷地調査報告書を作る</button><button class="btn sub" data-act="pj">設計PJ管理に反映</button>'+
+      '<div class="tools" style="margin-top:10px"><button class="btn" data-act="docs">確認申請書・長期の書類を作る</button><button class="btn" data-act="rep">敷地調査報告書を作る</button><button class="btn" data-act="shiage">仕上表を作る</button><button class="btn sub" data-act="pj">設計PJ管理に反映</button>'+
       K.TOOLS.map(function(t){return '<a href="'+esc(t.url)+(t.noKarte?'':(t.url.indexOf('?')>=0?'&':'?')+'karte='+encodeURIComponent(c.id))+'" target="_blank">'+esc(t.name)+' ↗</a>';}).join('')+'</div><div id="hubMsg" style="font-size:13px;margin-top:6px"></div></section>';}
   function renderList(){
     var q=$('#q').value.trim();
@@ -158,7 +158,7 @@
     $('#btnChosa').onclick=function(){openChosa(curId);};
     $('#btnShinsei').onclick=function(){openForm('shinsei',curId);};
     document.querySelectorAll('.hub [data-act]').forEach(function(b){b.onclick=function(){var a=b.getAttribute('data-act');
-      if(a==='chosa')openChosa(curId);else if(a==='shinsei')openForm('shinsei',curId);
+      if(a==='shiage')openShiage(curId);else if(a==='chosa')openChosa(curId);else if(a==='shinsei')openForm('shinsei',curId);
       else if(a==='docs'){openForm('shinsei',curId);setTimeout(function(){$('#czDocs').click();},50);}
       else if(a==='rep'){openChosa(curId);setTimeout(function(){$('#czRep').click();},50);}
       else if(a==='pj'){var m=$('#hubMsg');m.textContent='反映中…';window.__toPJ(K.get(curId)).then(function(r){m.textContent=r.created?'設計PJ管理に新しく登録しました':r.changed.length?'反映しました:'+r.changed.join('、'):'すでに入っています(変更なし)';}).catch(function(e){m.textContent='反映できませんでした:'+e.message;});}};});
@@ -239,13 +239,20 @@
   window.__karteSync=pushSync;
   renderList(); pushSync();
   var qs=new URLSearchParams(location.search).get('chosa');
-  if(qs&&K.get(qs)){open(qs);setTimeout(function(){openChosa(qs);},0);}
+  function whenReady(fn){if(document.readyState==='complete')fn();else window.addEventListener('load',fn);}
+  if(qs&&K.get(qs)){open(qs);whenReady(function(){openChosa(qs);});}
   var qs2=new URLSearchParams(location.search).get('shinsei');
-  if(qs2&&K.get(qs2)){open(qs2);setTimeout(function(){openForm('shinsei',qs2);},0);}
+  if(qs2&&K.get(qs2)){open(qs2);whenReady(function(){openForm('shinsei',qs2);});}
 })();
 </script>
 <!-- ===================== 敷地調査(物件調査報告書 → 敷地調査報告書) ===================== -->
 <style>
+  #shiage{display:none;position:fixed;inset:0;z-index:45;background:var(--cream);flex-direction:column}
+  #shiage.show{display:flex}
+  .sg-top{background:var(--char);color:#fff;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .sg-top b{flex:1;font-size:15px;min-width:120px}
+  .sg-help{background:#fbf4e8;color:#7a5a2e;font-size:12.5px;padding:7px 14px;border-bottom:1px solid var(--line)}
+  #sgFrame{flex:1;width:100%;border:0;background:#fff}
   #chosa{display:none;position:fixed;inset:0;z-index:40;background:var(--cream);overflow:auto;-webkit-overflow-scrolling:touch}
   #chosa.show{display:block}
   .cz-stick{position:sticky;top:0;z-index:5}
@@ -319,10 +326,13 @@
   }
 </style>
 
+<div id="shiage"><div class="sg-top"><button class="btn sub" id="sgBack" style="color:#fff">‹ カルテ</button><b id="sgTitle">仕上表</b><span id="sgMsg" style="font-size:12px;color:#cfe3c7"></span><button class="btn" id="sgTake">読み取った内容をカルテに入れる</button></div>
+  <div class="sg-help">① 下で見積書PDF・図面PDFを読み込む → ② 内容を確認・修正 → ③ 仕上表Excelをダウンロード → ④ 上の「読み取った内容をカルテに入れる」で申請・長期の欄に反映</div>
+  <iframe id="sgFrame" title="仕上表自動作成ツール"></iframe></div>
 <div id="chosa">
   <div class="cz-stick"><div class="cz-top"><button class="btn sub" id="czBack" style="color:#fff">‹ カルテ</button><b id="czTitle">敷地調査</b>
     <label class="cz-only"><input type="checkbox" id="czOnly">未記入だけ</label>
-    <button class="btn sub" id="czSpec" style="color:#fff">仕様プレゼンから入れる</button><button class="btn sub" id="czStd" style="color:#fff">標準仕様を入れる</button><button class="btn" id="czDocs">書類を作る</button><button class="btn" id="czRep">報告書を作る</button></div>
+    <button class="btn sub" id="czSpec" style="color:#fff">仕上表の内容を入れる</button><button class="btn sub" id="czStd" style="color:#fff">標準仕様を入れる</button><button class="btn" id="czDocs">書類を作る</button><button class="btn" id="czRep">報告書を作る</button></div>
   <div class="cz-nav" id="czNav"></div></div>
   <div class="cz-body" id="czBody"></div>
   <div class="cz-bottom"><span id="czStat"></span><span id="czSave" style="flex:none;color:#cfe3c7"></span></div>
@@ -1207,32 +1217,42 @@
   }
   window.__toPJ=toPJ;
 
-  /* ---------- 仕様プレゼンから入れる ---------- */
-  var MAKERS=['YKK AP','YKKAP','LIXIL','リクシル','三協アルミ','エクセルシャノン','TOTO','タカラスタンダード','クリナップ','パナソニック','Panasonic','ダイキン','日立','三菱電機','三菱','リンナイ','ノーリツ','コロナ','長府','トクラス','ハウステック','日本スティーベル','大建工業','DAIKEN','旭ファイバーグラス','マグ・イゾベール','アキレス','デュポン','ケイミュー','ニチハ','アイジー工業','カナイ','東芝','シャープ','富士通','ナノイー'];
+  /* ---------- 仕上表から入れる(仕上表自動作成ツールから送られた内容) ---------- */
+  var MAKERS=['YKK AP','YKKAP','LIXIL','リクシル','三協アルミ','エクセルシャノン','TOTO','タカラスタンダード','クリナップ','パナソニック','Panasonic','ダイキン','日立','三菱電機','三菱','リンナイ','ノーリツ','コロナ','長府','トクラス','ハウステック','日本スティーベル','大建工業','DAIKEN','旭ファイバーグラス','マグ・イゾベール','アキレス','デュポン','ケイミュー','ニチハ','アイジー工業','カナイ','東芝','シャープ','富士通','ダウ化工','カネカ','JSP','フクビ'];
   function splitMaker(s){s=String(s||'').trim();for(var i=0;i<MAKERS.length;i++){if(s.indexOf(MAKERS[i])===0)return {m:MAKERS[i],n:s.slice(MAKERS[i].length).replace(/^[\s　・:：]+/,'')};}var p=s.split(/[\s　]+/);return p.length>1?{m:p[0],n:p.slice(1).join(' ')}:{m:'',n:s};}
-  function specMap(spec){var out={};(spec.items||[]).forEach(function(it){var l=it.label||'',v=(it.value||'').trim();if(!v)return;
-      if(/屋根/.test(l)){out.a_yane=out.a_yane&&out.a_yane.indexOf(v)<0?out.a_yane+'・'+v:(out.a_yane||v);out.c_yane=/ガルバ/.test(v)?'ガルバリウム鋼板':/瓦/.test(v)?'瓦':/スレート|コロニアル/.test(v)?'スレート':'その他（下記に入力）';if(out.c_yane==='その他（下記に入力）')out.c_yane_s=v;}
-      else if(/外壁/.test(l)){out.a_gaiheki=out.a_gaiheki&&out.a_gaiheki.indexOf(v)<0?out.a_gaiheki+'・'+v:(out.a_gaiheki||v);}
-      else if(/サッシ/.test(l)){var x=splitMaker(v);out.c_s_maker=x.m;out.c_s_name=x.n;if(/樹脂/.test(v))out.c_s_kind=/アルミ/.test(v)?'樹脂・アルミ複合':'樹脂';}
-      else if(/玄関/.test(l)){var g=splitMaker(v);out.c_g_maker=g.m;out.c_g_name=g.n;}
-      else if(/給湯/.test(l)){var k=splitMaker(v);out.c_k_m=k.m;out.c_k_h=k.n;if(/エコキュート/.test(v))out.c_k_netsu='電気ヒートポンプ給湯機(エコキュート)';else if(/エコジョーズ/.test(v))out.c_k_netsu='ガス潜熱回収型給湯機(エコジョーズ)';}
-      else if(/冷暖房|エアコン/.test(l)){var e=splitMaker(v);out.c_h_ldk='あり';out.c_h_ldk_k='ルームエアコン';out.c_h_ldk_m=e.m;out.c_h_ldk_h=e.n;out.c_c_ldk='あり';out.c_c_ldk_k='ルームエアコン';out.c_c_ldk_m=e.m;out.c_c_ldk_h=e.n;}
-      else if(/ユニットバス|浴室/.test(l)){var b=splitMaker(v);out.c_yokuso='あり';out.c_yokuso_m=b.m;out.c_yokuso_h=b.n;}
-      else if(/断熱/.test(l)){out.c_d_free=v;}
-      else if(/換気/.test(l)){var w=splitMaker(v);out.c_v_m=w.m;out.c_v_h=w.n;}
-    });return out;}
+  function nArea(s){var m=String(s||'').replace(/[０-９．]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).match(/(\d+(?:\.\d+)?)/);return m?m[1]:'';}
+  function thick(s){var m=String(s||'').replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).match(/[tT]?\s*(\d{2,3})\s*(mm|ｍｍ|㎜)/);return m?m[1]:'';}
+  function finishMap(fin){var by={};(fin.items||[]).forEach(function(it){by[it.cell]=it.value;});var o={};
+    function j(a){return a.filter(function(x){return x&&x!=='―'&&x!=='－';}).join('・');}
+    if(by.E3&&/木/.test(by.E3))o.a_kouzou='木';
+    if(by.E10){o.a_yane=by.E10;o.c_yane=/ガルバ/.test(by.E10)?'ガルバリウム鋼板':/瓦/.test(by.E10)?'瓦':/スレート|コロニアル/.test(by.E10)?'スレート':'その他（下記に入力）';if(o.c_yane==='その他（下記に入力）')o.c_yane_s=by.E10;}
+    var gw=j([by.E12,by.E13]);if(gw)o.a_gaiheki=gw;
+    var nk=j([by.E16,by.E17]);if(nk)o.a_nokiura=nk;
+    if(by.E14){var x=splitMaker(by.E14);o.c_s_maker=x.m;o.c_s_name=x.n;if(/樹脂/.test(by.E14))o.c_s_kind=/アルミ/.test(by.E14)?'樹脂・アルミ複合':'樹脂';if(/アルゴン/.test(by.E14))o.c_s_gas='アルゴンガス入';else if(/クリプトン/.test(by.E14))o.c_s_gas='クリプトンガス入';}
+    if(by.E15){var g=splitMaker(by.E15);o.c_g_maker=g.m;o.c_g_name=g.n;}
+    if(by.W7){var b=splitMaker(by.W7);o.c_yokuso_m=b.m;o.c_yokuso_h=b.n;}
+    if(by.AO12){var k=splitMaker(by.AO12);o.c_k_m=k.m;o.c_k_h=k.n;o.c_k_netsu=/エコキュート/.test(by.AO12)?'電気ヒートポンプ給湯機(エコキュート)':/エコジョーズ/.test(by.AO12)?'ガス潜熱回収型給湯機(エコジョーズ)':(o.c_k_netsu||'');if(!o.c_k_netsu)delete o.c_k_netsu;}
+    if(by.AO13){var v=splitMaker(by.AO13);o.c_v_m=v.m;o.c_v_h=v.n;}
+    // 断熱材(部位ごと): ①屋根←屋根 ③壁←外壁 ④外気に接する床 ⑧基礎外周←基礎(玄関土間は自由入力欄へ)
+    [['AO5',0],['AO4',2],['AO7',3],['AO3',7]].forEach(function(p){var val=by[p[0]];if(!val||val==='―'||val==='－')return;var s=splitMaker(val);var t=thick(val);if(t)o['c_dz.'+p[1]+'.0']=t;if(s.m)o['c_dz.'+p[1]+'.1']=s.m;o['c_dz.'+p[1]+'.2']=s.m?s.n:val;});
+    if(by.AO6&&by.AO6!=='―')o.c_d_free=(o.c_d_free?o.c_d_free+' / ':'')+'玄関土間:'+by.AO6;
+    if(by.F6&&nArea(by.F6))o.a_kenchiku=nArea(by.F6);
+    if(by.F7&&nArea(by.F7))o.a_f1=nArea(by.F7);
+    if(by.F8&&nArea(by.F8))o.a_f2=nArea(by.F8);
+    if(by.P6){var z=String(by.P6).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).match(/[2-8]/);if(z&&+z[0]>=2&&+z[0]<=6)o.c_chiiki=z[0];}
+    return o;}
   $('#czSpec').onclick=function(){
-    var c=K.get(cid),sp=c&&c.spec;
+    var c=K.get(cid),fin=c&&c.finish;
     var ov=document.createElement('div');ov.className='ov show';ov.style.zIndex=70;
-    if(!sp||!sp.items||!sp.items.length){ov.innerHTML='<div class="md"><h3>仕様プレゼンから入れる</h3><p>まだこのお客様の仕様が届いていません。仕様プレゼン作成ツールで「カルテに仕様を送る」を押してから、もう一度開いてください。</p><div class="row"><button class="btn sub" id="spClose">閉じる</button></div></div>';document.body.appendChild(ov);ov.querySelector('#spClose').onclick=function(){ov.remove();};return;}
-    var m=specMap(sp),keys=Object.keys(m);
-    var labelOf={};SS().forEach(function(s){(function walk(items){items.forEach(function(it){if(it.k)labelOf[it.k]=it.l;if(it.kids)walk(it.kids);});})(s.items);});
-    ov.innerHTML='<div class="md wide"><h3>仕様プレゼンから入れる</h3><p>'+esc(sp.at?sp.at.slice(0,16).replace('T',' '):'')+' に送られた仕様です。今の値と違う項目は、チェックしたものだけ上書きします。</p><table class="pv"><tr><th style="width:36px"></th><th>項目</th><th>今の値</th><th>仕様プレゼン</th></tr>'+
-      keys.map(function(k){var cur=D[k]==null?'':String(D[k]),nw=m[k],same=cur===nw,empty=cur==='';return '<tr class="'+(!empty&&!same?'diff':'')+'"><td><input type="checkbox" data-k="'+k+'"'+(empty||same?' checked':'')+(same?' disabled':'')+'></td><td>'+esc(labelOf[k]||k)+'</td><td>'+esc(cur||'—')+'</td><td>'+esc(nw)+'</td></tr>';}).join('')+
+    if(!fin||!fin.items||!fin.items.length){ov.innerHTML='<div class="md"><h3>仕上表から入れる</h3><p>まだこのお客様の仕上表を読み取っていません。カルテの最初の画面の「仕上表を作る」でPDFを読み込み、「読み取った内容をカルテに入れる」を押してください。</p><div class="row"><button class="btn sub" id="spClose">閉じる</button></div></div>';document.body.appendChild(ov);ov.querySelector('#spClose').onclick=function(){ov.remove();};return;}
+    var m=finishMap(fin),keys=Object.keys(m);
+    var labelOf={};SS().forEach(function(s){(function walk(items,pl){items.forEach(function(it){if(it.k){labelOf[it.k]=(pl?pl+' ':'')+it.l;if(it.t==='grid')it.o.forEach(function(r,ri){it.cols.forEach(function(cn,ci){labelOf[it.k+'.'+ri+'.'+ci]='断熱材 '+r+' '+cn;});});}if(it.kids)walk(it.kids,it.l);});})(s.items,'');});
+    ov.innerHTML='<div class="md wide"><h3>仕上表から入れる</h3><p>'+esc(fin.at?fin.at.slice(0,16).replace('T',' '):'')+' に読み取った仕上表の内容です。今の値と違う項目は、チェックしたものだけ上書きします。</p><table class="pv"><tr><th style="width:36px"></th><th>項目</th><th>今の値</th><th>仕上表</th></tr>'+
+      keys.map(function(k){var g=getVal(k),cur=g==null?'':String(g),nw=m[k],same=cur===nw,empty=cur==='';return '<tr class="'+(!empty&&!same?'diff':'')+'"><td><input type="checkbox" data-k="'+k+'"'+(empty||same?' checked':'')+(same?' disabled':'')+'></td><td>'+esc(labelOf[k]||k)+'</td><td>'+esc(cur||'—')+'</td><td>'+esc(nw)+'</td></tr>';}).join('')+
       '</table><div class="row"><button class="btn sub" id="spClose">閉じる</button><button class="btn" id="spGo">チェックした項目を入れる</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelector('#spClose').onclick=function(){ov.remove();};
-    ov.querySelector('#spGo').onclick=function(){var n=0;[].forEach.call(ov.querySelectorAll('input[data-k]'),function(cb){if(cb.checked&&!cb.disabled){D[cb.getAttribute('data-k')]=m[cb.getAttribute('data-k')];n++;}});ov.remove();scrollKeep(render);save();$('#czSave').textContent='仕様プレゼンから'+n+'項目入れました';};
+    ov.querySelector('#spGo').onclick=function(){var n=0;[].forEach.call(ov.querySelectorAll('input[data-k]'),function(cb){if(cb.checked&&!cb.disabled){setVal(cb.getAttribute('data-k'),m[cb.getAttribute('data-k')]);n++;}});ov.remove();scrollKeep(render);save();$('#czSave').textContent='仕上表から'+n+'項目入れました';};
   };
 
   /* ---------- 進み具合(カルテの一覧・最初の画面で使う) ---------- */
@@ -1274,6 +1294,20 @@
   };
 
   if(window.__karteOpen&&!new URLSearchParams(location.search).get('chosa')&&!new URLSearchParams(location.search).get('shinsei'))window.__karteOpen(null);
+  /* ---------- 仕上表(カルテの中で仕上表自動作成ツールを開き、結果をカルテが読み取る) ---------- */
+  var sgId=null;
+  window.openShiage=function(id){sgId=id;var c=K.get(id);$('#sgTitle').textContent='仕上表:'+(((c&&c.values.name)||'')+' 様');$('#sgMsg').textContent='';
+    var f=$('#sgFrame');if(!f.getAttribute('src'))f.setAttribute('src','/shiagehyou-tool/');$('#shiage').classList.add('show');};
+  $('#sgBack').onclick=function(){$('#shiage').classList.remove('show');if(window.__karteOpen)window.__karteOpen(sgId);};
+  $('#sgTake').onclick=function(){
+    var doc;try{doc=$('#sgFrame').contentDocument;}catch(e){doc=null;}
+    var card=doc&&doc.getElementById('reviewCard');
+    if(!card){$('#sgMsg').textContent='仕上表ツールを読み込めませんでした(公開サイトから開いてください)';return;}
+    var out=[],sec='';[].forEach.call(card.children,function(el){if(el.classList.contains('section-title')){sec=el.textContent;return;}if(el.classList.contains('field-row')){var inp=el.querySelector('input[data-cell]');var lab=((el.querySelector('.field-label')||{}).textContent||'').replace(/（[A-Z]+\d+）$/,'');if(inp&&inp.value.trim())out.push({cell:inp.getAttribute('data-cell'),section:sec,label:lab,value:inp.value.trim()});}});
+    if(!out.length){$('#sgMsg').textContent='まだ読み取り結果がありません。先にPDFを読み込んでください';return;}
+    var c=K.get(sgId);c.finish={at:new Date().toISOString(),items:out};K.upsert(c);if(window.__karteSync)window.__karteSync();
+    $('#shiage').classList.remove('show');openForm('shinsei',sgId);setTimeout(function(){$('#czSpec').click();},60);
+  };
   window.__chosaTest={S:S,build:build,data:function(){return D;}};
 })();
 </script>

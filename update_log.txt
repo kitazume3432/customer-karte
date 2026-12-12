@@ -1,6 +1,6 @@
 ============================================== 
-Update started: —ß˜a8”N12ŒŽ12“ú “y 18:49:46.57 
+Update started: —ß˜a8”N12ŒŽ12“ú “y 19:23:18.08 
 Folder: Z:\customer-karte 
 ============================================== 
-Overwrote index.html with: index (18).html 
-Overwrote karte-link.js with: karte-link (4).js 
+Overwrote index.html with: index (19).html 
+Overwrote karte-link.js with: karte-link (5).js 
