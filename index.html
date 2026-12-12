@@ -50,6 +50,16 @@
   .md h3{margin:0 0 10px}.md p{font-size:13px;color:#666;margin:0 0 10px}
   .md input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:4px;font:inherit}
   .md .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+  .md.wide{width:min(760px,94vw);max-height:88vh;overflow:auto}
+  .lrow{display:flex;gap:8px}.lrow input{flex:1}
+  .lres{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+  .lres .card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:9px 12px;display:flex;gap:12px;align-items:center}
+  .lres .card div{flex:1;font-size:13px}.lres .card b{font-size:14px}
+  table.pv{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;background:#fff}
+  table.pv th,table.pv td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  table.pv th{background:#f3ede3;font-weight:600}
+  table.pv tr.diff td{background:#fff6f2}
+  .lmeinfo{font-size:12px;color:var(--mute);margin-left:6px}
   @media(max-width:760px){.wrap{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);max-height:40vh}}
 </style>
 </head>
@@ -63,6 +73,7 @@
 <div class="wrap">
   <aside>
     <button class="btn" id="btnNew">＋ 新しいお客様</button>
+    <button class="btn sub" id="btnNewLme">＋ エルメの回答から作る</button>
     <input id="q" placeholder="名前・案件名・住所で検索">
     <div class="list" id="list"></div>
   </aside>
@@ -73,12 +84,24 @@
   <h3>設定</h3>
   <p>同期用トークン(kansan-data に書き込めるもの)を入れると、全端末・全ツールで同じカルテを使えます。未設定だとこの端末だけに保存されます。</p>
   <input id="tok" type="password" placeholder="github_pat_...">
+  <p style="margin-top:14px">エルメ連携:資金計画書と同じウェブアプリ(GAS)のURLと合言葉です。</p>
+  <input id="lmeUrl" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:6px">
+  <input id="lmeTok" type="password" placeholder="エルメの合言葉">
   <div class="row">
     <button class="btn sub" id="btnExp">バックアップを保存</button>
     <label class="btn sub" style="display:inline-block">バックアップから戻す<input type="file" id="imp" accept=".json" hidden></label>
     <button class="btn sub" id="btnClose">閉じる</button>
     <button class="btn" id="btnTok">保存して同期</button>
   </div>
+</div></div>
+
+<div class="ov" id="ovLme"><div class="md wide">
+  <h3>エルメの回答から取り込む</h3>
+  <p>名前で検索し、取り込むお客様を選んでください。カルテに入っている値と違う項目は、チェックを入れたものだけ上書きします。</p>
+  <div class="lrow"><input id="lq" placeholder="お名前(一部でも可)"><button class="btn" id="btnLq">検索</button></div>
+  <div class="note" id="lst" style="font-size:12px;color:var(--mute);margin-top:6px"></div>
+  <div class="lres" id="lres"></div>
+  <div class="row"><button class="btn sub" id="btnLclose">閉じる</button><button class="btn" id="btnLapply" style="display:none">チェックした項目をカルテに反映</button></div>
 </div></div>
 
 <script src="karte-link.js"></script>
@@ -106,7 +129,7 @@
 
   function open(id){
     curId=id; var c=K.get(id); if(!c){$('#main').innerHTML='<div class="empty">見つかりません</div>';return;}
-    var v=c.values||{}, h='<div class="top"><h2>'+esc(v.name||'(名前未入力)')+' 様</h2><span class="saved" id="saved"></span><button class="btn del" id="btnDel">削除</button></div><div class="rate" id="rate"></div>';
+    var v=c.values||{}, h='<div class="top"><h2>'+esc(v.name||'(名前未入力)')+' 様</h2><span class="saved" id="saved"></span><button class="btn sub" id="btnLme">エルメから取り込む</button><button class="btn del" id="btnDel">削除</button></div><div class="rate" id="rate"></div>';
     K.GROUPS.forEach(function(g,gi){
       var fs=K.FIELDS.filter(function(f){return f.group===g.id;}); if(!fs.length)return;
       h+='<section><h3><span class="no">'+String(gi+1).padStart(2,'0')+'</span>'+esc(g.label)+'</h3><div class="grid">'+fs.map(function(f){
@@ -115,7 +138,8 @@
     });
     if(K.TOOLS.length) h+='<section><h3><span class="no">'+String(K.GROUPS.length+1).padStart(2,'0')+'</span>このお客様でツールを開く</h3><div class="tools">'+K.TOOLS.map(function(t){return '<a href="'+esc(t.url)+(t.url.indexOf('?')>=0?'&':'?')+'karte='+encodeURIComponent(c.id)+'" target="_blank">'+esc(t.name)+' ↗</a>';}).join('')+'</div></section>';
     $('#main').innerHTML=h;
-    $('#rate').textContent='入力済み '+rate(c)+'%(薄い赤の欄が未入力)';
+    $('#rate').textContent='入力済み '+rate(c)+'%(薄い赤の欄が未入力)'+(c.lme?'　／　エルメから取り込み:'+c.lme.at.slice(0,10):'');
+    $('#btnLme').onclick=function(){var cc=K.get(curId);openLme(curId,(cc&&cc.values.name)||'');};
     K.FIELDS.forEach(function(f){var el=$('#f_'+f.key);el.addEventListener('input',onEdit);el.addEventListener('change',onEdit);});
     $('#btnDel').onclick=function(){if(confirm((v.name||'このお客様')+' 様のカルテを削除しますか？')){K.remove(curId);curId=null;$('#main').innerHTML='<div class="empty">削除しました</div>';renderList();pushSync();}};
     renderList();
@@ -143,11 +167,49 @@
 
   $('#btnNew').onclick=function(){var c=K.upsert({values:{}});$('#q').value='';open(c.id);$('#f_name').focus();};
   $('#q').oninput=renderList;
-  $('#btnSet').onclick=function(){$('#tok').value=K.getToken();$('#ovSet').classList.add('show');};
+  $('#btnSet').onclick=function(){$('#tok').value=K.getToken();var ls=K.lmeSettings();$('#lmeUrl').value=ls.url;$('#lmeTok').value=ls.token;$('#ovSet').classList.add('show');};
   $('#btnClose').onclick=function(){$('#ovSet').classList.remove('show');};
-  $('#btnTok').onclick=function(){K.setToken($('#tok').value);$('#ovSet').classList.remove('show');pushSync();};
+  $('#btnTok').onclick=function(){K.setToken($('#tok').value);K.lmeSettings($('#lmeUrl').value,$('#lmeTok').value);$('#ovSet').classList.remove('show');pushSync();};
   $('#btnExp').onclick=function(){var b=new Blob([JSON.stringify(K._readLocal(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='お客様カルテ_バックアップ_'+new Date().toISOString().slice(0,10)+'.json';a.click();};
   $('#imp').onchange=function(e){var fr=new FileReader();fr.onload=function(){try{var d=JSON.parse(fr.result),l=K._readLocal();l.customers=K._merge(l.customers,d.customers||{});K._writeLocal(l);renderList();pushSync();alert('戻しました');}catch(x){alert('読み込めませんでした');}};fr.readAsText(e.target.files[0]);};
+
+  /* ---- エルメから取り込む ---- */
+  var lmeTarget=null, lmeRows=[], lmeSel=null;
+  function openLme(id,q){lmeTarget=id;lmeSel=null;$('#lq').value=q||'';$('#lres').innerHTML='';$('#lst').textContent='';$('#btnLapply').style.display='none';$('#ovLme').classList.add('show');if(q)doLme();else $('#lq').focus();}
+  function short(row){var m=K.lmeMatch(row);return m;}
+  function doLme(){
+    $('#lst').textContent='検索中…';$('#lres').innerHTML='';$('#btnLapply').style.display='none';
+    K.lmeSearch($('#lq').value.trim()).then(function(rows){
+      lmeRows=rows;
+      if(!rows.length){$('#lst').textContent='見つかりませんでした。';return;}
+      $('#lst').textContent=rows.length+'件見つかりました。';
+      $('#lres').innerHTML=rows.map(function(r,i){var m=short(r);var when='';for(var k in r){if(/タイムスタンプ|回答日|日時/.test(k)){when=r[k];break;}}
+        return '<div class="card"><div><b>'+esc(m.name||'(名前なし)')+'</b> '+esc(m.phone||'')+'<br>'+esc(m.address||'')+(when?'<br><span class="lmeinfo">回答:'+esc(when)+'</span>':'')+'</div><button class="btn" data-i="'+i+'">選ぶ</button></div>';}).join('');
+      document.querySelectorAll('#lres .card button').forEach(function(b){b.onclick=function(){preview(lmeRows[+b.getAttribute('data-i')]);};});
+    }).catch(function(e){$('#lst').textContent='取得できませんでした:'+e.message;});
+  }
+  function preview(row){
+    var m=K.lmeMatch(row), c=lmeTarget?K.get(lmeTarget):null, v=(c&&c.values)||{}, keys=K.FIELDS.map(function(f){return f.key;}).filter(function(k){return k in m;});
+    lmeSel={row:row,m:m};
+    if(!keys.length){$('#lres').innerHTML='<p>カルテに当てはまる項目がありませんでした。</p>';return;}
+    $('#lst').textContent=(m.name||'')+' 様の回答です。反映する項目を確認してください。';
+    $('#lres').innerHTML='<table class="pv"><tr><th style="width:36px"></th><th>項目</th><th>今のカルテ</th><th>エルメの回答</th></tr>'+keys.map(function(k){
+      var f=K.fieldOf(k), cur=v[k]==null?'':String(v[k]), nw=m[k], same=cur===nw, empty=cur==='';
+      return '<tr class="'+(!empty&&!same?'diff':'')+'"><td><input type="checkbox" data-k="'+k+'"'+(empty||same?' checked':'')+(same?' disabled':'')+'></td><td>'+esc(f.label)+'</td><td>'+esc(cur||'—')+'</td><td>'+esc(nw)+(same?' <span class="lmeinfo">(同じ)</span>':'')+'</td></tr>';}).join('')+'</table>';
+    $('#btnLapply').style.display='';
+  }
+  $('#btnLq').onclick=doLme;
+  $('#lq').onkeydown=function(e){if(e.key==='Enter')doLme();};
+  $('#btnLclose').onclick=function(){$('#ovLme').classList.remove('show');};
+  $('#btnNewLme').onclick=function(){openLme(null,'');};
+  $('#btnLapply').onclick=function(){
+    if(!lmeSel)return;
+    var c=lmeTarget?K.get(lmeTarget):K.upsert({values:{}}),n=0;
+    document.querySelectorAll('#lres input[data-k]').forEach(function(cb){if(cb.checked&&!cb.disabled){c.values[cb.getAttribute('data-k')]=lmeSel.m[cb.getAttribute('data-k')];n++;}});
+    c.lme={at:new Date().toISOString(),name:lmeSel.m.name||''};
+    K.upsert(c);$('#ovLme').classList.remove('show');$('#q').value='';open(c.id);$('#saved').textContent='エルメから'+n+'項目を反映しました';
+    clearTimeout(saveTimer);saveTimer=setTimeout(pushSync,500);
+  };
 
   renderList(); pushSync();
 })();

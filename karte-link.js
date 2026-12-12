@@ -11,7 +11,9 @@
            tool:  'ツール名',
            fill:  { '#入力欄のセレクタ': 'カルテの項目キー', ... },
            checks:['カルテにない項目を入力しましたか？', ...],
-           guard: ['#出力ボタンのセレクタ', ...]
+           guard: ['#出力ボタンのセレクタ', ...],
+           need:  ['onLoadで使うカルテの項目キー', ...],   // 空なら確認に出す(任意)
+           onLoad: function (カルテの値) { ... }           // 入力欄以外へ入れる処理(任意)
          });
        </script>
    ============================================================ */
@@ -26,17 +28,18 @@
     { id: 'staff',   label: '担当' },
     { id: 'sched',   label: '契約・日程' },
     { id: 'money',   label: '資金' },
+    { id: 'hearing', label: 'ヒアリング(来場時アンケート)' },
     { id: 'memo',    label: 'メモ' }
   ];
   var FIELDS = [
-    { key: 'name',          label: '施主名',           group: 'kihon', required: true, placeholder: '関 太郎' },
-    { key: 'name_kana',     label: 'フリガナ',         group: 'kihon', placeholder: 'セキ タロウ' },
+    { key: 'name',          label: '施主名',           group: 'kihon', required: true, lme: { inc: ['お名前', '氏名'], exc: ['フリガナ', 'ふりがな', 'カナ', 'かな', '紹介'], join: ' ' }, placeholder: '関 太郎' },
+    { key: 'name_kana',     label: 'フリガナ',         group: 'kihon', lme: { inc: ['フリガナ', 'ふりがな', 'カナ'], join: ' ' }, placeholder: 'セキ タロウ' },
     { key: 'name2',         label: '連名・共有者',     group: 'kihon' },
-    { key: 'phone',         label: '電話番号',         group: 'kihon', type: 'tel' },
-    { key: 'email',         label: 'メール',           group: 'kihon', type: 'email' },
-    { key: 'zip',           label: '現住所 郵便番号',  group: 'kihon', placeholder: '370-0000' },
-    { key: 'address',       label: '現住所',           group: 'kihon', wide: true },
-    { key: 'family',        label: '家族構成',         group: 'kihon', wide: true, placeholder: '夫婦+子2人' },
+    { key: 'phone',         label: '電話番号',         group: 'kihon', type: 'tel', lme: { inc: ['電話'] } },
+    { key: 'email',         label: 'メール',           group: 'kihon', type: 'email', lme: { inc: ['メール'] } },
+    { key: 'zip',           label: '現住所 郵便番号',  group: 'kihon', lme: { inc: ['郵便番号', '〒'] }, placeholder: '370-0000' },
+    { key: 'address',       label: '現住所',           group: 'kihon', wide: true, lme: { inc: ['住所', '都道府県', '市区町村', '町名', '番地', '建物名'], exc: ['郵便', 'メール', '建築', '希望', '土地'], join: '' } },
+    { key: 'family',        label: '家族構成',         group: 'kihon', wide: true, lme: { inc: ['家族構成', '詳しく教えて'], join: ' / ' }, placeholder: '夫婦+子2人' },
 
     { key: 'site_address',  label: '建築地 住所',      group: 'site', wide: true },
     { key: 'site_chiban',   label: '地名地番',         group: 'site', wide: true },
@@ -68,13 +71,22 @@
     { key: 'loan_amount',   label: '借入額(円)',       group: 'money', type: 'number' },
     { key: 'jikoshikin',    label: '自己資金(円)',     group: 'money', type: 'number' },
 
+    { key: 'land_status',   label: '土地の有無',       group: 'hearing', lme: { inc: ['土地について'] } },
+    { key: 'land_detail',   label: '土地の詳細',       group: 'hearing', wide: true, lme: { inc: ['土地詳細'] } },
+    { key: 'kibou_area',    label: '希望エリア',       group: 'hearing', wide: true, lme: { inc: ['希望エリア'] } },
+    { key: 'nyukyo',        label: '入居希望時期',     group: 'hearing', lme: { inc: ['入居時期'] } },
+    { key: 'kibou_price',   label: '希望建物価格',     group: 'hearing', lme: { inc: ['建物価格'] } },
+    { key: 'nenshu',        label: '年収',             group: 'hearing', lme: { inc: ['年収'] } },
+    { key: 'shokugyo',      label: '職業',             group: 'hearing', lme: { inc: ['職業'] } },
+    { key: 'kikkake',       label: '知ったきっかけ',   group: 'hearing', wide: true, lme: { inc: ['きっかけ'] } },
+    { key: 'tasha',         label: '他社検討',         group: 'hearing', lme: { inc: ['他社'] } },
+
     { key: 'memo',          label: 'メモ',             group: 'memo', type: 'textarea', wide: true }
   ];
 
   /* ---------- 02 カルテから開けるツール(ここに足す) ---------- */
   var TOOLS = [
-    { name: '連携サンプル(資金計画書の例)', url: 'demo.html' }
-    // { name: '資金計画書作成ツール', url: 'https://kitazume3432.github.io/shikin-keikaku-tool/' },
+    { name: '資金計画書作成ツール', url: 'https://kitazume3432.github.io/shikin-keikaku-tool/' }
   ];
 
   /* ---------- 03 保存・同期(kansan-data の customer-karte.json) ---------- */
@@ -170,6 +182,14 @@
     '.kl-md label{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid #e2d8c8;border-radius:6px;margin-bottom:6px;background:#fff;cursor:pointer}' +
     '.kl-md label.on{background:#eef3ea;border-color:#b9cdb0}.kl-md input{margin-top:4px;transform:scale(1.2)}' +
     '.kl-md .kl-tag{font-size:11px;color:#AD8A5C;display:block}.kl-act{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}' +
+    /* 各ツールのCSS(input{width:100%}など)の影響を受けないように打ち消す */
+    '.kl-bar *,.kl-ov *{box-sizing:border-box;letter-spacing:normal;text-transform:none}' +
+    '.kl-bar select,.kl-bar button,.kl-ov button{width:auto !important;display:inline-block !important;margin:0 !important;height:auto !important;flex:none}' +
+    '.kl-bar select{width:300px !important;max-width:50vw !important;background:#fff;color:#232323}' +
+    '.kl-ov input[type=checkbox]{width:auto !important;height:auto !important;margin:4px 0 0 !important;flex:none;display:inline-block !important}' +
+    '.kl-ov label{font-size:14px !important;font-weight:400 !important;color:#232323 !important;margin:0 0 6px !important;text-align:left}' +
+    '.kl-ov h3{border:0 !important;padding:0 !important}' +
+    '@media print{.kl-bar,.kl-ov{display:none !important}}' +
     '.kl-filled{outline:2px solid #AD8A5C !important;outline-offset:1px;background-color:#fbf5ea !important}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -212,9 +232,10 @@
       if (cur) state.sel.value = cur;
     }
     function refresh(manual) {
-      if (!getToken()) { fillOptions(); state.st.textContent = manual ? '同期用トークン未設定(この端末のカルテのみ)' : ''; return Promise.resolve(); }
+      if (!getToken()) { fillOptions(); if (manual) state.st.textContent = '同期用トークン未設定(この端末のカルテのみ)'; return Promise.resolve(); }
+      var prev = state.st.textContent;
       state.st.textContent = '最新のカルテを取得中…';
-      return sync().then(function (r) { fillOptions(); state.st.textContent = r.ok ? '' : '取得できませんでした:' + (r.reason || ''); });
+      return sync().then(function (r) { fillOptions(); state.st.textContent = r.ok ? (manual ? '最新のカルテを取得しました' : prev) : '取得できませんでした:' + (r.reason || ''); });
     }
 
     function buildItems() {
@@ -228,6 +249,10 @@
           if (!els.length) return;
           var val = key ? (c.values || {})[key] : m(c.values || {}, c);
           if (val === '' || val == null) { var nm = key ? (fieldOf(key) || { label: key }).label : sel; miss[nm] = 1; }
+        });
+        (cfg.need || []).forEach(function (key) {
+          var val = (c.values || {})[key];
+          if (val === '' || val == null) miss[(fieldOf(key) || { label: key }).label] = 1;
         });
         Object.keys(miss).forEach(function (nm) { items.push({ id: 'miss:' + nm, text: '「' + nm + '」はカルテに未入力です。ツールで直接入力しましたか？', tag: 'カルテ未入力' }); });
       }
@@ -307,7 +332,59 @@
     };
   }
 
+  /* ---------- 05 エルメ(L Message)の回答をカルテの項目に当てはめる ---------- */
+  // 列名(質問文)に inc のどれかを含み、exc を含まない列を使う。複数あれば join でつなぐ
+  function lmeMatch(row) {
+    var out = {}, cols = Object.keys(row || {});
+    FIELDS.forEach(function (f) {
+      if (!f.lme) return;
+      var vals = [];
+      cols.forEach(function (col) {
+        var hit = f.lme.inc.some(function (w) { return col.indexOf(w) >= 0; });
+        var ng = (f.lme.exc || []).some(function (w) { return col.indexOf(w) >= 0; });
+        var v = row[col];
+        if (hit && !ng && v !== '' && v != null) vals.push(String(v).trim());
+      });
+      if (vals.length) out[f.key] = vals.join(f.lme.join == null ? ' ' : f.lme.join);
+    });
+    // 住所の先頭に 〒370-0000 が付いていたら郵便番号へ分ける
+    if (out.address) {
+      var m = out.address.match(/^〒?\s*(\d{3}-?\d{4})\s*/);
+      if (m) { if (!out.zip) out.zip = m[1]; out.address = out.address.slice(m[0].length); }
+    }
+    if (out.zip) out.zip = out.zip.replace(/^〒\s*/, '');
+    return out;
+  }
+  function jsonp(url, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var cb = 'klCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6), sc = document.createElement('script'), done = false;
+      function clean() { try { delete window[cb]; } catch (e) { window[cb] = undefined; } if (sc.parentNode) sc.parentNode.removeChild(sc); }
+      window[cb] = function (d) { done = true; clean(); resolve(d); };
+      sc.onerror = function () { if (!done) { clean(); reject(new Error('通信に失敗しました(URLとネット接続を確認)')); } };
+      sc.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=' + cb;
+      document.body.appendChild(sc);
+      setTimeout(function () { if (!done) { clean(); reject(new Error('応答がありませんでした')); } }, timeoutMs || 15000);
+    });
+  }
+  var LME_URL_KEY = 'sekiKarte.lmeUrl', LME_TOKEN_KEY = 'sekiKarte.lmeToken';
+  var LME_DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbwMmzccDOlwAroqNGRdUmNpk0v4ZVgeDOR4QG5lwFias20yuToYmNdVfxIXj3Km9mCR/exec';
+  function lmeSettings(u, t) {
+    try {
+      if (u !== undefined) { localStorage.setItem(LME_URL_KEY, u.trim()); localStorage.setItem(LME_TOKEN_KEY, (t || '').trim()); }
+      return { url: localStorage.getItem(LME_URL_KEY) || localStorage.getItem('sekiFundingTool_lmeApiUrl') || LME_DEFAULT_URL, token: localStorage.getItem(LME_TOKEN_KEY) || '' };
+    } catch (e) { return { url: LME_DEFAULT_URL, token: '' }; }
+  }
+  function lmeSearch(q) {
+    var st = lmeSettings();
+    if (!st.token) return Promise.reject(new Error('エルメの合言葉が未設定です(設定から入力)'));
+    return jsonp(st.url + '?token=' + encodeURIComponent(st.token) + '&q=' + encodeURIComponent(q || '')).then(function (d) {
+      if (d && d.error) throw new Error(d.error);
+      return (d && d.results) || [];
+    });
+  }
+
   window.KarteLink = {
+    lmeMatch: lmeMatch, lmeSearch: lmeSearch, lmeSettings: lmeSettings, fieldOf: fieldOf,
     GROUPS: GROUPS, FIELDS: FIELDS, TOOLS: TOOLS,
     getAll: getAll, get: get, upsert: upsert, remove: remove, sync: sync, label: label,
     getToken: getToken, setToken: setToken, attach: attach,
