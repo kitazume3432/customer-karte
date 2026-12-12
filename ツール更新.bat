@@ -23,7 +23,7 @@ echo.
 set "DOWNLOADS=%USERPROFILE%\Downloads"
 set "NEWEST="
 
-for /f "delims=" %%F in ('dir /b /o-d /a-d "%DOWNLOADS%\*.html" 2^>nul') do (
+for /f "delims=" %%F in ('dir /b /o-d /a-d "%DOWNLOADS%\index*.html" 2^>nul') do (
   if not defined NEWEST set "NEWEST=%%F"
 )
 
@@ -31,7 +31,7 @@ if not defined NEWEST goto :nofile
 goto :foundfile
 
 :nofile
-echo No .html file was found in: %DOWNLOADS%
+echo No index*.html file was found in: %DOWNLOADS%
 echo Skipping the overwrite step. Continuing with the files already in this folder.
 echo No html file found in Downloads. Skipped overwrite. >> "%LOGFILE%"
 echo.

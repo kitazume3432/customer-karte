@@ -60,6 +60,14 @@
   table.pv th{background:#f3ede3;font-weight:600}
   table.pv tr.diff td{background:#fff6f2}
   .lmeinfo{font-size:12px;color:var(--mute);margin-left:6px}
+  .hub{border-color:var(--wood);background:#fffaf2}
+  .hcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+  .hc{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font:inherit}
+  .hc:hover{border-color:var(--wood)}
+  .hc .ht{font-weight:700;font-size:14px}.hc .hp{font-size:20px;color:var(--wood);font-weight:700}.hc .hs{font-size:11px;color:var(--mute)}
+  .hc .hb{width:100%;height:5px;background:#eee;border-radius:3px}.hc .hb i{display:block;height:100%;background:var(--wood);border-radius:3px}
+  .tools .btn{margin:0}
+  .mps{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}.mp{font-size:10.5px;padding:1px 6px;border-radius:8px;background:#eee;color:#999}.mp.mid{background:#f5e6cf;color:#8a6a3a}.mp.ok{background:#dfeedd;color:#3f6d3f}
   @media(max-width:760px){.wrap{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);max-height:40vh}}
 </style>
 </head>
@@ -113,11 +121,18 @@
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function rate(c){var v=c.values||{},n=0,t=0;K.FIELDS.forEach(function(f){if(f.key==='memo')return;t++;if(v[f.key]!==''&&v[f.key]!=null)n++;});return Math.round(n/t*100);}
 
+  function miniProg(c){if(!window.formProgress)return '';var p=window.formProgress(c);function b(l,x){var st=!x.started?'':x.n>=x.t?' ok':' mid';return '<span class="mp'+st+'">'+l+(x.started?' '+Math.round(x.n/Math.max(1,x.t)*100)+'%':'')+'</span>';}return '<div class="mps">'+b('調査',p.chosa)+b('申請',p.shinsei)+b('長期',p.choki)+b('書類',p.docs)+'</div>';}
+  function hubHtml(c){var p=window.formProgress?window.formProgress(c):null;if(!p)return '';
+    function card(id,title,x,act){var pc=Math.round(x.n/Math.max(1,x.t)*100);return '<button class="hc" data-act="'+act+'"><span class="ht">'+title+'</span><span class="hp">'+(x.started?pc+'%':'未着手')+'</span><span class="hb"><i style="width:'+(x.started?pc:0)+'%"></i></span><span class="hs">'+x.n+' / '+x.t+'</span></button>';}
+    var sc=window.__schedule?window.__schedule(c):{};var next='';if(sc.items){var t=new Date();t.setHours(0,0,0,0);var up=sc.items.filter(function(x){return !x.done&&x.d>=t;})[0];var late=sc.items.filter(function(x){return x.late;});next=(late.length?'<span style="color:#c0563b">期限切れ '+late.length+'件</span>　':'')+(up?'次の期限:'+(up.d.getMonth()+1)+'/'+up.d.getDate()+' '+esc(up.label.replace(/\(.*\)/,'')):'');}
+    return '<section class="hub"><h3><span class="no">★</span>このお客様の仕事<span style="margin-left:auto;font-size:12px;font-weight:400;color:var(--mute)">'+next+'</span></h3><div class="hcs">'+card('c','敷地調査',p.chosa,'chosa')+card('s','確認申請の入力',p.shinsei,'shinsei')+card('l','長期の仕様',p.choki,'shinsei')+card('d','申請書類の準備',p.docs,'shinsei')+'</div>'+
+      '<div class="tools" style="margin-top:10px"><button class="btn" data-act="docs">確認申請書・長期の書類を作る</button><button class="btn" data-act="rep">敷地調査報告書を作る</button><button class="btn sub" data-act="pj">設計PJ管理に反映</button>'+
+      K.TOOLS.map(function(t){return '<a href="'+esc(t.url)+(t.noKarte?'':(t.url.indexOf('?')>=0?'&':'?')+'karte='+encodeURIComponent(c.id))+'" target="_blank">'+esc(t.name)+' ↗</a>';}).join('')+'</div><div id="hubMsg" style="font-size:13px;margin-top:6px"></div></section>';}
   function renderList(){
     var q=$('#q').value.trim();
     var arr=K.getAll().filter(function(c){if(!q)return true;var v=c.values||{};return [v.name,v.name_kana,v.project_name,v.address,v.site_address].join(' ').indexOf(q)>=0;});
     $('#list').innerHTML=arr.map(function(c){var v=c.values||{},r=rate(c);
-      return '<div class="item'+(c.id===curId?' on':'')+'" data-id="'+c.id+'"><b>'+esc(v.name||'(名前未入力)')+' 様</b><small>'+esc(v.project_name||v.site_address||'')+'</small><div class="bar"><i style="width:'+r+'%"></i></div></div>';}).join('')||'<div class="empty" style="padding:20px 0">該当なし</div>';
+      return '<div class="item'+(c.id===curId?' on':'')+'" data-id="'+c.id+'"><b>'+esc(v.name||'(名前未入力)')+' 様</b><small>'+esc(v.project_name||v.site_address||'')+'</small><div class="bar"><i style="width:'+r+'%"></i></div>'+miniProg(c)+'</div>';}).join('')||'<div class="empty" style="padding:20px 0">該当なし</div>';
     document.querySelectorAll('.item').forEach(function(el){el.onclick=function(){open(el.getAttribute('data-id'));};});
   }
 
@@ -130,18 +145,23 @@
 
   function open(id){
     curId=id; var c=K.get(id); if(!c){$('#main').innerHTML='<div class="empty">見つかりません</div>';return;}
-    var v=c.values||{}, h='<div class="top"><h2>'+esc(v.name||'(名前未入力)')+' 様</h2><span class="saved" id="saved"></span><button class="btn" id="btnChosa">敷地調査</button><button class="btn" id="btnShinsei">申請・長期</button><button class="btn sub" id="btnLme">エルメから取り込む</button><button class="btn del" id="btnDel">削除</button></div><div class="rate" id="rate"></div>';
+    var v=c.values||{}, h='<div class="top"><h2>'+esc(v.name||'(名前未入力)')+' 様</h2><span class="saved" id="saved"></span><button class="btn" id="btnChosa">敷地調査</button><button class="btn" id="btnShinsei">申請・長期</button><button class="btn sub" id="btnLme">エルメから取り込む</button><button class="btn del" id="btnDel">削除</button></div><div class="rate" id="rate"></div>'+hubHtml(c);
     K.GROUPS.forEach(function(g,gi){
       var fs=K.FIELDS.filter(function(f){return f.group===g.id;}); if(!fs.length)return;
       h+='<section><h3><span class="no">'+String(gi+1).padStart(2,'0')+'</span>'+esc(g.label)+'</h3><div class="grid">'+fs.map(function(f){
         var blank=(v[f.key]===''||v[f.key]==null);
         return '<div class="f'+(f.wide?' wide':'')+(blank?' blank':'')+'"><label for="f_'+f.key+'">'+esc(f.label)+(f.required?'<span class="req">必須</span>':'')+'</label>'+inputHtml(f,v[f.key])+'</div>';}).join('')+'</div></section>';
     });
-    if(K.TOOLS.length) h+='<section><h3><span class="no">'+String(K.GROUPS.length+1).padStart(2,'0')+'</span>このお客様でツールを開く</h3><div class="tools">'+K.TOOLS.map(function(t){return '<a href="'+esc(t.url)+(t.url.indexOf('?')>=0?'&':'?')+'karte='+encodeURIComponent(c.id)+'" target="_blank">'+esc(t.name)+' ↗</a>';}).join('')+'</div></section>';
+
     $('#main').innerHTML=h;
     $('#rate').textContent='入力済み '+rate(c)+'%(薄い赤の欄が未入力)'+(c.lme?'　／　エルメから取り込み:'+c.lme.at.slice(0,10):'');
     $('#btnChosa').onclick=function(){openChosa(curId);};
     $('#btnShinsei').onclick=function(){openForm('shinsei',curId);};
+    document.querySelectorAll('.hub [data-act]').forEach(function(b){b.onclick=function(){var a=b.getAttribute('data-act');
+      if(a==='chosa')openChosa(curId);else if(a==='shinsei')openForm('shinsei',curId);
+      else if(a==='docs'){openForm('shinsei',curId);setTimeout(function(){$('#czDocs').click();},50);}
+      else if(a==='rep'){openChosa(curId);setTimeout(function(){$('#czRep').click();},50);}
+      else if(a==='pj'){var m=$('#hubMsg');m.textContent='反映中…';window.__toPJ(K.get(curId)).then(function(r){m.textContent=r.created?'設計PJ管理に新しく登録しました':r.changed.length?'反映しました:'+r.changed.join('、'):'すでに入っています(変更なし)';}).catch(function(e){m.textContent='反映できませんでした:'+e.message;});}};});
     $('#btnLme').onclick=function(){var cc=K.get(curId);openLme(curId,(cc&&cc.values.name)||'');};
     K.FIELDS.forEach(function(f){var el=$('#f_'+f.key);el.addEventListener('input',onEdit);el.addEventListener('change',onEdit);});
     $('#btnDel').onclick=function(){if(confirm((v.name||'このお客様')+' 様のカルテを削除しますか？')){K.remove(curId);curId=null;$('#main').innerHTML='<div class="empty">削除しました</div>';renderList();pushSync();}};
@@ -302,7 +322,7 @@
 <div id="chosa">
   <div class="cz-stick"><div class="cz-top"><button class="btn sub" id="czBack" style="color:#fff">‹ カルテ</button><b id="czTitle">敷地調査</b>
     <label class="cz-only"><input type="checkbox" id="czOnly">未記入だけ</label>
-    <button class="btn sub" id="czStd" style="color:#fff">標準仕様を入れる</button><button class="btn" id="czDocs">書類を作る</button><button class="btn" id="czRep">報告書を作る</button></div>
+    <button class="btn sub" id="czSpec" style="color:#fff">仕様プレゼンから入れる</button><button class="btn sub" id="czStd" style="color:#fff">標準仕様を入れる</button><button class="btn" id="czDocs">書類を作る</button><button class="btn" id="czRep">報告書を作る</button></div>
   <div class="cz-nav" id="czNav"></div></div>
   <div class="cz-body" id="czBody"></div>
   <div class="cz-bottom"><span id="czStat"></span><span id="czSave" style="flex:none;color:#cfe3c7"></span></div>
@@ -615,6 +635,9 @@
      {k:'a_hashira',l:'柱の小径',t:'tx'},{k:'a_ouka',l:'横架材間の垂直距離',t:'tx'},{k:'a_kaitaka',l:'階の高さ',t:'tx'},{k:'a_tenjo',l:'居室の天井の高さ',t:'tx'},
      {k:'a_chakko',l:'工事着手予定年月日',t:'dt'},{k:'a_kanryo',l:'工事完了予定年月日',t:'dt'},
      {k:'a_kyoka',l:'許可・認定等',t:'ta'},{k:'a_sonota',l:'その他必要な事項',t:'ta'}]},
+   {id:'a_sched',no:'A4',t:'申請スケジュール',items:[
+     {k:'a_sched',l:'着工予定からの逆算(日数は会社情報で変えられます)',t:'sched'},
+     {k:'p_period',l:'設計PJ管理の期(新しく登録するとき。例:50期)',t:'tx'}]},
    {id:'a_shorui',no:'A3',t:'長期の申請に必要な書類',items:[
      {k:'a_docs',l:'そろったものにチェック',t:'ck',o:['案内図','配置図(給排水経路の分かるもの)','地積測量図(ない場合は敷地面積算定図)','建築・床面積算定図','仕様書(仕上げ表)','平面図','立面図','矩計図','確認申請書1～6面(ある場合は確認済証も)','照明プラン図','冷暖房設備資料','給湯設備資料','水栓資料(台所・洗面・浴室)','換気設備資料・換気計算書','太陽光設備資料(パネル割付図・容量)']}]}
   ].concat(CHOKI);
@@ -633,7 +656,10 @@
      {k:'z_seko_zip',l:'郵便番号',t:'tx'},{k:'z_seko_addr',l:'所在地',t:'tx'},{k:'z_seko_tel',l:'電話番号',t:'tx'}]},
    {id:'z_shi',no:'Z2',t:'建築士(設計者・工事監理者)',items:[
      {k:'z_shi',l:'登録する建築士(最大6人)',t:'shi'}]},
-   {id:'z_std',no:'Z3',t:'長期の標準仕様について',items:[{note:'下の L1〜L6 が会社の標準仕様です。お客様ごとの「申請・長期」で「標準仕様を入れる」を押すと、空欄にこの内容が入ります'}]}
+   {id:'z_days',no:'Z3',t:'申請スケジュールの日数',items:[
+     {k:'z_d_kakunin',l:'確認申請の審査日数',t:'nm',u:'日'},{k:'z_d_choki',l:'長期(行政)の審査日数',t:'nm',u:'日'},{k:'z_d_daisansha',l:'長期 第三者機関チェックの日数',t:'nm',u:'日'},
+     {k:'z_d_junbi',l:'申請書類の準備にかかる日数',t:'nm',u:'日'},{k:'z_d_yoyu',l:'着工までの余裕',t:'nm',u:'日'}]},
+   {id:'z_std',no:'Z4',t:'長期の標準仕様について',items:[{note:'下の L1〜L6 が会社の標準仕様です。お客様ごとの「申請・長期」で「標準仕様を入れる」を押すと、空欄にこの内容が入ります'}]}
   ].concat(CHOKI);
   var FORMS={chosa:{S:S,store:'chosa',title:'敷地調査'},shinsei:{S:S2,store:'shinsei',title:'申請・長期'},settings:{S:S3,store:'settings',title:'会社情報・標準仕様'}};
   var SETID='__settings';
@@ -644,7 +670,7 @@
   var cid=null, D={}, timer=null, FORM='chosa';
   function SS(){return FORMS[FORM].S;}
   var DEF={shinsei:{a_dairi:'設計者と同じ',a_seko:'自社(会社情報の内容)',a_tekihan:'申請不要',a_youto:'一戸建ての住宅',a_shubetsu:'新築',a_kouzou:'木',a_hoka:'0',a_56:'無',a_shuyo:'その他',a_2127:'建築基準法第21条又は第27条の規定の適用を受けない',a_setsubi:['給水','排水','換気','電気'],a_benjo:'水洗',a_tosho:'意匠図・構造図・設備図',a_shoko:'意匠図・構造図・設備図'},
-    settings:{c_gaishu:'JAS構造用合板',c_gaishu_b:'2.5倍',c_naibu:'筋違い',c_naibu_b:'2倍',c_shoene:'外皮計算＋一次エネルギー計算',z_seko_name:'株式会社 関工務所',z_seko_zip:'378-0101',z_seko_addr:'群馬県利根郡川場村大字谷地1950',z_seko_tel:'0278-52-2239'}};
+    settings:{z_d_kakunin:'21',z_d_choki:'21',z_d_daisansha:'14',z_d_junbi:'14',z_d_yoyu:'7',c_gaishu:'JAS構造用合板',c_gaishu_b:'2.5倍',c_naibu:'筋違い',c_naibu_b:'2倍',c_shoene:'外皮計算＋一次エネルギー計算',z_seko_name:'株式会社 関工務所',z_seko_zip:'378-0101',z_seko_addr:'群馬県利根郡川場村大字谷地1950',z_seko_tel:'0278-52-2239'}};
   function load(id){
     if(id===SETID&&!K.get(SETID))K.upsert({id:SETID,values:{name:'(会社情報)'}});
     var c=K.get(id);cid=id;D=(c&&c[FORMS[FORM].store])||{};
@@ -652,6 +678,7 @@
     // カルテの値を初期値に
     var v=(c&&c.values)||{};SS().forEach(function(s){s.items.forEach(function(it){if(it.karte&&(D[it.k]===undefined||D[it.k]==='')&&v[it.karte]!=null&&v[it.karte]!==''){D[it.k]=normFromKarte(it,v[it.karte]);}});});
     if(FORM==='chosa'&&!D.bukken&&v.name)D.bukken=v.name+'様邸';
+    if(FORM==='shinsei'){var ad=(c&&c.chosa&&c.chosa.shozai)||v.site_address||'';if(!D.c_chiiki&&K.chiikiKubun(ad))D.c_chiiki=K.chiikiKubun(ad);var city=K.cityOf(ad);if(!D.c_kikan&&city)D.c_kikan=city+(/市$/.test(city)?'役所':'役場');}
   }
   function normFromKarte(it,val){if(it.k==='y_bouka'){if(val==='指定なし'||val==='なし')return 'なし';}if(it.k==='y_youto'&&(val==='市街化調整区域'||val==='非線引き区域'||val==='都市計画区域外'))return '無指定';return val;}
   function save(){
@@ -667,7 +694,7 @@
   function filled(it){var v=D[it.k];
     if(it.t==='hou'||it.t==='houmm'||it.t==='houch'||it.t==='houyn'||it.t==='roads'||it.t==='days'||it.t==='grid'||it.t==='shi')return v&&Object.keys(v).length>0;
     if(Array.isArray(v))return v.length>0; return v!==undefined&&v!==null&&v!=='';}
-  function count(s){var t=0,n=0;if(s.skip&&D['use_'+s.id]==='該当しない')return{t:0,n:0};s.items.forEach(function(it){if(!it.k||!shown(it)||it.t==='ta')return;t++;if(filled(it))n++;});return{t:t,n:n};}
+  function count(s){var t=0,n=0;if(s.skip&&D['use_'+s.id]==='該当しない')return{t:0,n:0};s.items.forEach(function(it){if(!it.k||!shown(it)||it.t==='ta'||it.t==='sched'||it.k==='p_period')return;t++;if(filled(it))n++;});return{t:t,n:n};}
   function stat(){var t=0,n=0;SS().forEach(function(s){var c=count(s);t+=c.t;n+=c.n;var a=document.querySelector('#czNav a[data-s="'+s.id+'"]');if(a){a.className=c.n>=c.t?'done':'';a.querySelector('i').textContent=c.n>=c.t?'✓':(c.t-c.n);}var h=document.querySelector('#sec_'+s.id+' .cnt');if(h)h.textContent=c.n+' / '+c.t;});$('#czStat').textContent='記入 '+n+' / '+t+' 項目';}
 
   /* ---------- 画面 ---------- */
@@ -692,6 +719,7 @@
       case 'staff':var sl=staffList();h=sl.length?'<div class="chips">'+sl.map(function(s){var on=String(v)===String(s.i);return '<span class="chip'+(on?' on':'')+'" data-k="'+k+'" data-v="'+s.i+'" data-m="0">'+esc(s.name)+'</span>';}).join('')+'</div>':'<div class="cz-note" style="padding:6px 0">会社情報(カルテの「設定」→「会社情報・標準仕様」)で建築士を登録すると選べます</div>';break;
       case 'shi':h=[1,2,3,4,5,6].map(function(i){var s=(D[k]||{})[i]||{};return '<div style="border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px"><b>'+i+'人目</b><div class="cz-kids"><div>氏名<input type="text" data-k="'+k+'" data-sub="'+i+'.name" value="'+esc(s.name)+'"></div><div>資格'+chips(k+'.'+i+'.kyu',['一級','二級','木造'])+'</div><div>登録(大臣・○○県知事)<input type="text" data-k="'+k+'" data-sub="'+i+'.reg" value="'+esc(s.reg)+'"></div><div>登録番号<input type="text" data-k="'+k+'" data-sub="'+i+'.no" value="'+esc(s.no)+'"></div></div></div>';}).join('');break;
       case 'grid':h=it.o.map(function(r,ri){var row=(D[k]||{})[ri]||{};return '<div style="margin-bottom:8px"><div style="font-size:13px;font-weight:700">'+esc(r)+'</div><div class="cz-row" style="flex-wrap:wrap">'+it.cols.map(function(cn,ci){return '<input type="text" placeholder="'+esc(cn)+'" style="flex:1;min-width:'+(ci?'140px':'70px')+'" data-k="'+k+'" data-sub="'+ri+'.'+ci+'" value="'+esc(row[ci])+'">';}).join('')+'</div></div>';}).join('');break;
+      case 'sched':var sc=schedule(K.get(cid));h=sc.error?'<div class="cz-note" style="padding:6px 0">'+esc(sc.error)+'</div>':'<table class="pv">'+sc.items.map(function(x){return '<tr'+(x.late?' class="diff"':'')+'><td style="white-space:nowrap;width:90px"><b>'+jd(x.d)+'</b><br><small>'+x.d.getFullYear()+'年</small></td><td>'+esc(x.label)+(x.late?' <b style="color:#c0563b">期限切れ</b>':'')+'</td></tr>';}).join('')+'</table><div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" id="btnPJ">設計PJ管理に反映</button><span id="pjMsg" style="font-size:13px;align-self:center"></span></div>';break;
       case 'roads':h=HOU.map(function(d){var r=(D[k]||{})[d]||{};var on=r.ari==='有';
         return '<div style="border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px"><div class="cz-row" style="justify-content:space-between"><b>'+d+'側道路</b>'+chips(k+'.'+d+'.ari',['有','無'])+'</div>'+(on?
          '<div class="cz-kids">'+
@@ -721,7 +749,7 @@
   function render(){
     var c=K.get(cid);
     $('#czTitle').textContent=FORMS[FORM].title+(FORM==='settings'?'':':'+(((c&&c.values.name)||'')+' 様'));
-    $('#czRep').style.display=FORM==='chosa'?'':'none';$('#czDocs').style.display=FORM==='shinsei'?'':'none';$('#czStd').style.display=FORM==='shinsei'?'':'none';
+    $('#czRep').style.display=FORM==='chosa'?'':'none';$('#czDocs').style.display=FORM==='shinsei'?'':'none';$('#czSpec').style.display=FORM==='shinsei'?'':'none';$('#czStd').style.display=FORM==='shinsei'?'':'none';
     $('#czNav').innerHTML=SS().map(function(s){return '<a href="#sec_'+s.id+'" data-s="'+s.id+'">'+esc(s.no+' '+s.t)+'<i></i></a>';}).join('');
     $('#czBody').innerHTML=SS().map(function(s){
       return '<div class="cz-sec" id="sec_'+s.id+'"><h3><span class="no">'+esc(s.no)+'</span>'+esc(s.t)+'<span class="cnt"></span></h3>'+
@@ -1125,6 +1153,103 @@
     });
   }
   window.__docs={gather:gather,buildKakunin:buildKakunin,buildChoki:buildChoki};
+  /* ---------- 申請スケジュール(着工予定から逆算) ---------- */
+  var PERMIT_MAP=[['y_nouchi','農地法(農転)'],['y_kaihatsu','開発許可'],['y_toshishisetsu','53条(計画道路等)'],['y_kukaku','76条(区画整理)'],['y_chiku','地区計画'],['y_kyotei','建築協定'],['y_fuchi','風致地区'],['y_kasen','河川法'],['d_sb','狭あい道路協議(2項)']];
+  function addDays(d,n){var x=new Date(d.getTime());x.setDate(x.getDate()+n);return x;}
+  function ds(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+  function jd(d){return (d.getMonth()+1)+'/'+d.getDate()+'('+'日月火水木金土'[d.getDay()]+')';}
+  function schedule(c){
+    var A=c.shinsei||{},C=c.chosa||{},v=c.values||{},Z=settingsData();
+    var base=A.a_chakko?new Date(A.a_chakko+'T00:00:00'):(v.chakko?new Date(v.chakko+'-01T00:00:00'):null);
+    if(!base||isNaN(base))return {error:'着工予定日(申請 A2 の「工事着手予定年月日」かカルテの「着工予定」)を入れると、日程が出ます'};
+    function dz(k,def){var n=parseFloat(Z[k]);return isNaN(n)?def:n;}
+    var kk=dz('z_d_kakunin',21),ch=dz('z_d_choki',21),th=dz('z_d_daisansha',14),jb=dz('z_d_junbi',14),yy=dz('z_d_yoyu',7);
+    var it=[];
+    var kakunin=addDays(base,-(kk+yy)), choki=addDays(base,-(ch+yy)), dai=addDays(choki,-th);
+    var useChoki=(A.c_kakunin||A.c_chiiki||A.c_meigi)?true:false;
+    it.push({task:'着工日',label:'着工予定',d:base});
+    it.push({task:'確認申請',label:'確認申請 提出期限(審査'+kk+'日+余裕'+yy+'日)',d:kakunin});
+    if(useChoki){it.push({task:'長期行政提出',label:'長期 行政提出期限(審査'+ch+'日+余裕'+yy+'日)',d:choki});it.push({task:'長期第三者検査機関チェック',label:'長期 第三者機関チェック 依頼期限('+th+'日)',d:dai});}
+    var first=useChoki&&dai<kakunin?dai:kakunin;
+    var xd=C.x_days||{};
+    PERMIT_MAP.forEach(function(p){var n=parseFloat(xd[p[1]]);if(C[p[0]]==='有'){var d=isNaN(n)?addDays(kakunin,-30):addDays(kakunin,-n);it.push({label:p[1]+' 申請期限'+(isNaN(n)?'(審査日数未記入のため30日で仮計算)':'(審査'+n+'日)'),d:d});if(d<first)first=d;}});
+    ['歩道・縁石 切下げ','側溝蓋掛け','道路占用(浄化槽、雨水)','除外申請','開発検査から検査済証交付'].forEach(function(l){var n=parseFloat(xd[l]);if(!isNaN(n)){var d=addDays(base,-n);it.push({label:l+' 申請期限(審査'+n+'日)',d:d});}});
+    it.push({task:'確認申請準備',label:'申請書類の準備開始('+jb+'日前)',d:addDays(first,-jb)});
+    var chosaDone=C.chosabi?true:false;
+    it.push({task:'役所調査',label:chosaDone?'役所調査(済:'+C.chosabi+')':'役所調査 期限',d:chosaDone?new Date(C.chosabi+'T00:00:00'):addDays(first,-jb-14),done:chosaDone});
+    it.sort(function(a,b){return a.d-b.d;});
+    var today=new Date();today.setHours(0,0,0,0);
+    it.forEach(function(x){x.late=!x.done&&x.task!=='着工日'&&x.d<today;});
+    return {items:it,base:base};
+  }
+  window.__schedule=schedule;
+  var PJ_DEFAULT_TASKS=["次回打合せ予定","プラン決定後打合せ予定","展開図作成","役所調査","プラン確定","平面詳細図作成","電気配線図作成","構造検討","構造チェック・修正","基礎計算","地盤調査・地盤報告書","換気図面","照明プラン","長期申請前準備（外注）","長期第三者検査機関チェック","確認申請準備","確認申請","長期行政提出","地縄","地鎮祭予約","仮設電気依頼","契約","地盤調査予約","着工日"];
+  function pjUid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+  // 設計PJ管理ツール(kansan-data/unified-project-data.json)へ反映
+  function toPJ(c,retry){
+    var v=c.values||{},A=c.shinsei||{},sc=schedule(c),name=v.project_name||(v.name?v.name.replace(/[\s　]/g,'')+'様邸':'');
+    return K.ghFile('unified-project-data.json').then(function(f){
+      var data=f.data||{projects:[]};data.projects=data.projects||[];
+      var p=data.projects.filter(function(x){return x.karteId===c.id;})[0]||data.projects.filter(function(x){return name&&(x.name||'').replace(/[\s　]/g,'')===name.replace(/[\s　]/g,'');})[0];
+      var created=false,changed=[];
+      if(!p){p={id:pjUid(),name:'',address:'',floorArea:'',constructionType:'新築工事',andpadId:'',storageLocation:'',method:'',floors:'',choki:'有',startDate:'',designStaff1:'',designStaff2:'',applicationStaff:'',constructionManageStaff:'',daiku:'',officeType:'kan',period:'',startMonth:'',deliveryMonth:'',subsidy:'',kengaku:'',photoShoot:'',videoShoot:'',groundImprove:'',contractAmount:0,contractCost:0,completeAmount:0,completeCost:0,note:'',projectStatus:'進行中',sortOrder:Date.now(),tasks:PJ_DEFAULT_TASKS.map(function(n){return {id:pjUid(),name:n,assignee:'',status:'未着手',notes:'',start:'',complete:''};})};data.projects.push(p);created=true;}
+      p.karteId=c.id;
+      function setIfEmpty(k,val,label){if(val!==undefined&&val!==null&&val!==''&&(p[k]===undefined||p[k]===''||p[k]===0)){p[k]=val;changed.push(label);}}
+      setIfEmpty('name',name,'案件名');setIfEmpty('address',v.site_address,'住所');setIfEmpty('floorArea',v.nobeyuka_tsubo?String(v.nobeyuka_tsubo):'','延床面積');
+      setIfEmpty('method',v.kouzou?(/SE/i.test(v.kouzou)?'SE構法':'在来工法'):'','工法');setIfEmpty('designStaff1',(v.tantou_sekkei||'').replace(/[\s　]/g,''),'設計担当');
+      setIfEmpty('startMonth',v.chakko||'','着工予定');setIfEmpty('period',A.p_period||'','期');
+      if(sc.items){(p.tasks=p.tasks||[]);sc.items.forEach(function(x){if(!x.task||x.done)return;var t=p.tasks.filter(function(t){return t.name===x.task;})[0];if(!t){t={id:pjUid(),name:x.task,assignee:'',status:'未着手',notes:'',start:'',complete:''};p.tasks.push(t);}
+        if(!t.complete&&t.status!=='完了'){t.complete=ds(x.d);changed.push(x.task+' '+ds(x.d));}});}
+      if(!created&&!changed.length)return {created:false,changed:[]};
+      p.updatedAt=Date.now();
+      return K.ghSave('unified-project-data.json',data,f.sha,'カルテから '+(name||'')+' を反映').then(function(){return {created:created,changed:changed};});
+    }).catch(function(e){if(e.message==='conflict'&&!retry)return toPJ(c,true);throw e;});
+  }
+  window.__toPJ=toPJ;
+
+  /* ---------- 仕様プレゼンから入れる ---------- */
+  var MAKERS=['YKK AP','YKKAP','LIXIL','リクシル','三協アルミ','エクセルシャノン','TOTO','タカラスタンダード','クリナップ','パナソニック','Panasonic','ダイキン','日立','三菱電機','三菱','リンナイ','ノーリツ','コロナ','長府','トクラス','ハウステック','日本スティーベル','大建工業','DAIKEN','旭ファイバーグラス','マグ・イゾベール','アキレス','デュポン','ケイミュー','ニチハ','アイジー工業','カナイ','東芝','シャープ','富士通','ナノイー'];
+  function splitMaker(s){s=String(s||'').trim();for(var i=0;i<MAKERS.length;i++){if(s.indexOf(MAKERS[i])===0)return {m:MAKERS[i],n:s.slice(MAKERS[i].length).replace(/^[\s　・:：]+/,'')};}var p=s.split(/[\s　]+/);return p.length>1?{m:p[0],n:p.slice(1).join(' ')}:{m:'',n:s};}
+  function specMap(spec){var out={};(spec.items||[]).forEach(function(it){var l=it.label||'',v=(it.value||'').trim();if(!v)return;
+      if(/屋根/.test(l)){out.a_yane=out.a_yane&&out.a_yane.indexOf(v)<0?out.a_yane+'・'+v:(out.a_yane||v);out.c_yane=/ガルバ/.test(v)?'ガルバリウム鋼板':/瓦/.test(v)?'瓦':/スレート|コロニアル/.test(v)?'スレート':'その他（下記に入力）';if(out.c_yane==='その他（下記に入力）')out.c_yane_s=v;}
+      else if(/外壁/.test(l)){out.a_gaiheki=out.a_gaiheki&&out.a_gaiheki.indexOf(v)<0?out.a_gaiheki+'・'+v:(out.a_gaiheki||v);}
+      else if(/サッシ/.test(l)){var x=splitMaker(v);out.c_s_maker=x.m;out.c_s_name=x.n;if(/樹脂/.test(v))out.c_s_kind=/アルミ/.test(v)?'樹脂・アルミ複合':'樹脂';}
+      else if(/玄関/.test(l)){var g=splitMaker(v);out.c_g_maker=g.m;out.c_g_name=g.n;}
+      else if(/給湯/.test(l)){var k=splitMaker(v);out.c_k_m=k.m;out.c_k_h=k.n;if(/エコキュート/.test(v))out.c_k_netsu='電気ヒートポンプ給湯機(エコキュート)';else if(/エコジョーズ/.test(v))out.c_k_netsu='ガス潜熱回収型給湯機(エコジョーズ)';}
+      else if(/冷暖房|エアコン/.test(l)){var e=splitMaker(v);out.c_h_ldk='あり';out.c_h_ldk_k='ルームエアコン';out.c_h_ldk_m=e.m;out.c_h_ldk_h=e.n;out.c_c_ldk='あり';out.c_c_ldk_k='ルームエアコン';out.c_c_ldk_m=e.m;out.c_c_ldk_h=e.n;}
+      else if(/ユニットバス|浴室/.test(l)){var b=splitMaker(v);out.c_yokuso='あり';out.c_yokuso_m=b.m;out.c_yokuso_h=b.n;}
+      else if(/断熱/.test(l)){out.c_d_free=v;}
+      else if(/換気/.test(l)){var w=splitMaker(v);out.c_v_m=w.m;out.c_v_h=w.n;}
+    });return out;}
+  $('#czSpec').onclick=function(){
+    var c=K.get(cid),sp=c&&c.spec;
+    var ov=document.createElement('div');ov.className='ov show';ov.style.zIndex=70;
+    if(!sp||!sp.items||!sp.items.length){ov.innerHTML='<div class="md"><h3>仕様プレゼンから入れる</h3><p>まだこのお客様の仕様が届いていません。仕様プレゼン作成ツールで「カルテに仕様を送る」を押してから、もう一度開いてください。</p><div class="row"><button class="btn sub" id="spClose">閉じる</button></div></div>';document.body.appendChild(ov);ov.querySelector('#spClose').onclick=function(){ov.remove();};return;}
+    var m=specMap(sp),keys=Object.keys(m);
+    var labelOf={};SS().forEach(function(s){(function walk(items){items.forEach(function(it){if(it.k)labelOf[it.k]=it.l;if(it.kids)walk(it.kids);});})(s.items);});
+    ov.innerHTML='<div class="md wide"><h3>仕様プレゼンから入れる</h3><p>'+esc(sp.at?sp.at.slice(0,16).replace('T',' '):'')+' に送られた仕様です。今の値と違う項目は、チェックしたものだけ上書きします。</p><table class="pv"><tr><th style="width:36px"></th><th>項目</th><th>今の値</th><th>仕様プレゼン</th></tr>'+
+      keys.map(function(k){var cur=D[k]==null?'':String(D[k]),nw=m[k],same=cur===nw,empty=cur==='';return '<tr class="'+(!empty&&!same?'diff':'')+'"><td><input type="checkbox" data-k="'+k+'"'+(empty||same?' checked':'')+(same?' disabled':'')+'></td><td>'+esc(labelOf[k]||k)+'</td><td>'+esc(cur||'—')+'</td><td>'+esc(nw)+'</td></tr>';}).join('')+
+      '</table><div class="row"><button class="btn sub" id="spClose">閉じる</button><button class="btn" id="spGo">チェックした項目を入れる</button></div></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('#spClose').onclick=function(){ov.remove();};
+    ov.querySelector('#spGo').onclick=function(){var n=0;[].forEach.call(ov.querySelectorAll('input[data-k]'),function(cb){if(cb.checked&&!cb.disabled){D[cb.getAttribute('data-k')]=m[cb.getAttribute('data-k')];n++;}});ov.remove();scrollKeep(render);save();$('#czSave').textContent='仕様プレゼンから'+n+'項目入れました';};
+  };
+
+  /* ---------- 進み具合(カルテの一覧・最初の画面で使う) ---------- */
+  window.formProgress=function(c){
+    var sF=FORM,sD=D,res={};
+    function cnt(f,filt){FORM=f;D=(c&&c[FORMS[f].store])||{};var t=0,n=0;SS().forEach(function(s){if(!filt(s))return;var x=count(s);t+=x.t;n+=x.n;});return {t:t,n:n,started:Object.keys(D).length>0};}
+    try{
+      res.chosa=cnt('chosa',function(){return true;});
+      res.shinsei=cnt('shinsei',function(s){return s.id.indexOf('a_')===0&&s.id!=='a_shorui'&&s.id!=='a_sched';});
+      res.choki=cnt('shinsei',function(s){return s.id.indexOf('c_')===0;});
+      var docs=((c&&c.shinsei)||{}).a_docs||[];res.docs={t:15,n:docs.length,started:docs.length>0};
+    }finally{FORM=sF;D=sD;}
+    return res;
+  };
+
+  document.addEventListener('click',function(e){if(!e.target||e.target.id!=='btnPJ')return;var b=e.target,msg=$('#pjMsg');b.disabled=true;msg.textContent='反映中…';
+    toPJ(K.get(cid)).then(function(r){msg.textContent=r.created?'設計PJ管理に新しく登録しました('+r.changed.length+'項目)':r.changed.length?'反映しました:'+r.changed.join('、'):'すでに入っています(空欄だけ入れるので変更なし)';b.disabled=false;}).catch(function(err){msg.textContent='反映できませんでした:'+err.message;b.disabled=false;});});
 
   $('#czDocs').onclick=function(){
     var g=gather();
@@ -1148,6 +1273,7 @@
     };});
   };
 
+  if(window.__karteOpen&&!new URLSearchParams(location.search).get('chosa')&&!new URLSearchParams(location.search).get('shinsei'))window.__karteOpen(null);
   window.__chosaTest={S:S,build:build,data:function(){return D;}};
 })();
 </script>

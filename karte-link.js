@@ -87,7 +87,9 @@
 
   /* ---------- 02 カルテから開けるツール(ここに足す) ---------- */
   var TOOLS = [
-    { name: '資金計画書作成ツール', url: 'https://kitazume3432.github.io/shikin-keikaku-tool/' }
+    { name: '資金計画書作成ツール', url: 'https://kitazume3432.github.io/shikin-keikaku-tool/' },
+    { name: '仕様プレゼン作成ツール', url: 'https://kitazume3432.github.io/siryou-presen-tool/' },
+    { name: '設計PJ管理ツール', url: 'https://kitazume3432.github.io/unified-project-tool/', noKarte: true }
   ];
 
   /* ---------- 03 保存・同期(kansan-data の customer-karte.json) ---------- */
@@ -398,7 +400,49 @@
     });
   }
 
+  /* ---------- 06 kansan-data の他のファイルを読み書き(設計PJ管理など) ---------- */
+  function ghFile(path) {
+    var t = getToken();
+    if (!t) return Promise.reject(new Error('同期用トークンが未設定です(カルテの設定)'));
+    return fetch('https://api.github.com/repos/' + REPO + '/contents/' + path + '?t=' + Date.now(), { headers: { 'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github+json' }, cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 404) return { data: null, sha: null };
+        if (!r.ok) throw new Error('読み込み失敗 (' + r.status + ')');
+        return r.json().then(function (j) {
+          if (j.content) return { data: JSON.parse(b64decode(j.content)), sha: j.sha };
+          return fetch('https://api.github.com/repos/' + REPO + '/git/blobs/' + j.sha, { headers: { 'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github+json' } })
+            .then(function (b) { return b.json(); }).then(function (bj) { return { data: JSON.parse(b64decode(bj.content)), sha: j.sha }; });
+        });
+      });
+  }
+  function ghSave(path, obj, sha, msg) {
+    var body = { message: msg || 'カルテから更新', content: b64encode(JSON.stringify(obj, null, 1)) };
+    if (sha) body.sha = sha;
+    return fetch('https://api.github.com/repos/' + REPO + '/contents/' + path, { method: 'PUT', headers: { 'Authorization': 'Bearer ' + getToken(), 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { if (r.status === 409) throw new Error('conflict'); if (!r.ok) throw new Error('保存失敗 (' + r.status + ')'); return r.json(); });
+  }
+
+  /* ---------- 07 省エネ地域区分(群馬県・令和元年告示の新地域区分) ---------- */
+  function chiikiKubun(addr) {
+    var a = String(addr || '').replace(/\s/g, '');
+    if (!/群馬/.test(a) && !/(市|町|村)/.test(a)) return '';
+    if (/高崎市倉渕/.test(a)) return '4';
+    if (/桐生市黒保根/.test(a)) return '4';
+    if (/桐生市新里/.test(a)) return '5';
+    var T = [
+      ['2', ['嬬恋村', '草津町', '片品村']],
+      ['3', ['上野村', '長野原町', '高山村', '川場村']],
+      ['4', ['沼田市', '神流町', '南牧村', '中之条町', '東吾妻町', '昭和村', 'みなかみ町']],
+      ['5', ['渋川市', '富岡市', '安中市', 'みどり市', '榛東村', '吉岡町', '下仁田町', '甘楽町', '板倉町']],
+      ['6', ['前橋市', '高崎市', '桐生市', '伊勢崎市', '太田市', '館林市', '藤岡市', '玉村町', '明和町', '千代田町', '大泉町', '邑楽町']]
+    ];
+    for (var i = 0; i < T.length; i++) for (var j = 0; j < T[i][1].length; j++) if (a.indexOf(T[i][1][j]) >= 0) return T[i][0];
+    return '';
+  }
+  function cityOf(addr) { var m = String(addr || '').replace(/^(東京都|北海道|京都府|大阪府|.{2,3}県)/, '').match(/^(.+?郡)?(.+?[市町村])/); return m ? m[2] : ''; }
+
   window.KarteLink = {
+    ghFile: ghFile, ghSave: ghSave, chiikiKubun: chiikiKubun, cityOf: cityOf,
     lmeMatch: lmeMatch, lmeSearch: lmeSearch, lmeSettings: lmeSettings, fieldOf: fieldOf,
     GROUPS: GROUPS, FIELDS: FIELDS, TOOLS: TOOLS,
     getAll: getAll, get: get, upsert: upsert, remove: remove, sync: sync, label: label,
