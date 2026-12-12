@@ -47,7 +47,7 @@
     { key: 'youto',         label: '用途地域',         group: 'site', type: 'select',
       options: ['', '第一種低層住居専用地域', '第二種低層住居専用地域', '第一種中高層住居専用地域', '第二種中高層住居専用地域',
                 '第一種住居地域', '第二種住居地域', '準住居地域', '田園住居地域', '近隣商業地域', '商業地域',
-                '準工業地域', '工業地域', '工業専用地域', '市街化調整区域', '非線引き区域', '都市計画区域外'] },
+                '準工業地域', '工業地域', '工業専用地域', '市街化調整区域', '非線引き区域', '都市計画区域外', '無指定'] },
     { key: 'bouka',         label: '防火指定',         group: 'site', type: 'select', options: ['', 'なし', '法22条区域', '準防火地域', '防火地域'] },
     { key: 'kenpei',        label: '建ぺい率(%)',      group: 'site', type: 'number' },
     { key: 'yoseki',        label: '容積率(%)',        group: 'site', type: 'number' },
@@ -78,6 +78,7 @@
     { key: 'kibou_price',   label: '希望建物価格',     group: 'hearing', lme: { inc: ['建物価格'] } },
     { key: 'nenshu',        label: '年収',             group: 'hearing', lme: { inc: ['年収'] } },
     { key: 'shokugyo',      label: '職業',             group: 'hearing', lme: { inc: ['職業'] } },
+    { key: 'kyoumi',        label: '興味を持った点',   group: 'hearing', wide: true, lme: { inc: ['興味'] } },
     { key: 'kikkake',       label: '知ったきっかけ',   group: 'hearing', wide: true, lme: { inc: ['きっかけ'] } },
     { key: 'tasha',         label: '他社検討',         group: 'hearing', lme: { inc: ['他社'] } },
 
@@ -347,10 +348,21 @@
       });
       if (vals.length) out[f.key] = vals.join(f.lme.join == null ? ' ' : f.lme.join);
     });
-    // 住所の先頭に 〒370-0000 が付いていたら郵便番号へ分ける
+    // エルメの住所は「3700000-群馬県-高崎市-○○町1-2-建物名」の形でまとめて入ってくるので分ける
     if (out.address) {
-      var m = out.address.match(/^〒?\s*(\d{3}-?\d{4})\s*/);
-      if (m) { if (!out.zip) out.zip = m[1]; out.address = out.address.slice(m[0].length); }
+      var a = out.address.trim(), m = a.match(/^〒?\s*(\d{3})-?(\d{4})[-\s]*/);
+      if (m) {
+        if (!out.zip) out.zip = m[1] + '-' + m[2];
+        a = a.slice(m[0].length);
+        var parts = a.split('-');
+        if (parts.length >= 3) {
+          var pref = parts[0], city = parts[1], rest = parts.slice(2), bld = '';
+          if (rest[rest.length - 1] === '') rest.pop();                       // 建物名なし(末尾が「-」)
+          else if (rest.length > 1 && !/^[0-9０-９]/.test(rest[rest.length - 1])) bld = rest.pop(); // 最後が数字以外なら建物名
+          a = pref + city + rest.join('-') + (bld ? ' ' + bld : '');
+        }
+      }
+      out.address = a;
     }
     if (out.zip) out.zip = out.zip.replace(/^〒\s*/, '');
     return out;
