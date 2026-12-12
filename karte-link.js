@@ -152,7 +152,7 @@
 
   function getAll() {
     var c = readLocal().customers, arr = [];
-    for (var k in c) if (!c[k].deleted) arr.push(c[k]);
+    for (var k in c) if (!c[k].deleted && k.indexOf('__') !== 0) arr.push(c[k]); // __ で始まるものは会社情報など
     arr.sort(function (a, b) { return (b.updatedAt || '').localeCompare(a.updatedAt || ''); });
     return arr;
   }
