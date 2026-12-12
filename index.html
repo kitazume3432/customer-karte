@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>お客様カルテ｜関工務所</title>
+<style>
+  :root{--cream:#faf7f2;--wood:#AD8A5C;--char:#232323;--line:#e2d8c8;--mute:#8a8174}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--char);font:14px/1.6 "Yu Gothic","游ゴシック",YuGothic,sans-serif}
+  header{background:var(--char);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px}
+  header h1{font-size:17px;margin:0;letter-spacing:.08em}
+  header h1 span{color:#d9bf94;font-size:12px;margin-left:8px;letter-spacing:0}
+  header .sp{flex:1}
+  .sync{font-size:12px;color:#bbb}
+  button{font:inherit;cursor:pointer}
+  .btn{background:var(--wood);color:#fff;border:0;border-radius:4px;padding:6px 14px}
+  .btn.sub{background:transparent;border:1px solid #999;color:inherit}
+  .btn.del{background:transparent;border:1px solid #c0563b;color:#c0563b}
+  .wrap{display:grid;grid-template-columns:300px 1fr;min-height:calc(100vh - 52px)}
+  aside{border-right:1px solid var(--line);background:#f3ede3;padding:14px;display:flex;flex-direction:column;gap:10px}
+  aside input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:4px;font:inherit}
+  .list{overflow:auto;flex:1;scrollbar-width:none}.list::-webkit-scrollbar{display:none}
+  .item{padding:9px 10px;border-radius:6px;cursor:pointer;border:1px solid transparent;margin-bottom:4px;background:#fff}
+  .item:hover{border-color:var(--wood)}
+  .item.on{border-color:var(--wood);box-shadow:inset 3px 0 0 var(--wood)}
+  .item b{display:block}.item small{color:var(--mute);display:block}
+  .bar{height:4px;background:#eee;border-radius:2px;margin-top:5px}.bar i{display:block;height:100%;background:var(--wood);border-radius:2px}
+  main{padding:20px 28px 60px;max-width:1000px}
+  .empty{color:var(--mute);padding:60px 0;text-align:center}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .top h2{margin:0;font-size:20px;flex:1}
+  .rate{font-size:12px;color:var(--mute);margin-bottom:16px}
+  section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:14px}
+  section h3{margin:0 0 12px;font-size:15px;display:flex;align-items:baseline;gap:10px}
+  section h3 .no{color:var(--wood);font-size:20px;font-weight:700;font-family:Georgia,serif}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px}
+  .f{display:flex;flex-direction:column;gap:3px}.f.wide{grid-column:1/-1}
+  .f label{font-size:12px;color:var(--mute)}.f label .req{color:#c0563b;margin-left:4px}
+  .f input,.f select,.f textarea{padding:7px 9px;border:1px solid var(--line);border-radius:4px;font:inherit;background:#fffdf9}
+  .f textarea{min-height:80px;resize:vertical}
+  .f.blank input,.f.blank select,.f.blank textarea{background:#fff6f2;border-color:#ecc9bc}
+  .tools{display:flex;flex-wrap:wrap;gap:8px}
+  .tools a{display:inline-block;padding:8px 14px;border:1px solid var(--wood);border-radius:6px;color:var(--char);text-decoration:none;background:#fffdf9}
+  .tools a:hover{background:var(--wood);color:#fff}
+  .saved{font-size:12px;color:#4f7d4f;min-width:70px;text-align:right}
+  .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50}
+  .ov.show{display:flex}
+  .md{background:var(--cream);border-radius:8px;padding:22px 24px;width:min(520px,92vw)}
+  .md h3{margin:0 0 10px}.md p{font-size:13px;color:#666;margin:0 0 10px}
+  .md input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:4px;font:inherit}
+  .md .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+  @media(max-width:760px){.wrap{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);max-height:40vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>お客様カルテ<span>ここに入れた内容が各ツールに入ります</span></h1>
+  <div class="sp"></div>
+  <span class="sync" id="sync"></span>
+  <button class="btn sub" id="btnSet" style="color:#fff">設定</button>
+</header>
+<div class="wrap">
+  <aside>
+    <button class="btn" id="btnNew">＋ 新しいお客様</button>
+    <input id="q" placeholder="名前・案件名・住所で検索">
+    <div class="list" id="list"></div>
+  </aside>
+  <main id="main"><div class="empty">左の一覧からお客様を選ぶか、「新しいお客様」を押してください。</div></main>
+</div>
+
+<div class="ov" id="ovSet"><div class="md">
+  <h3>設定</h3>
+  <p>同期用トークン(kansan-data に書き込めるもの)を入れると、全端末・全ツールで同じカルテを使えます。未設定だとこの端末だけに保存されます。</p>
+  <input id="tok" type="password" placeholder="github_pat_...">
+  <div class="row">
+    <button class="btn sub" id="btnExp">バックアップを保存</button>
+    <label class="btn sub" style="display:inline-block">バックアップから戻す<input type="file" id="imp" accept=".json" hidden></label>
+    <button class="btn sub" id="btnClose">閉じる</button>
+    <button class="btn" id="btnTok">保存して同期</button>
+  </div>
+</div></div>
+
+<script src="karte-link.js"></script>
+<script>
+(function(){
+  var K = KarteLink, $ = function(s){return document.querySelector(s);};
+  var curId = null, saveTimer = null;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function rate(c){var v=c.values||{},n=0,t=0;K.FIELDS.forEach(function(f){if(f.key==='memo')return;t++;if(v[f.key]!==''&&v[f.key]!=null)n++;});return Math.round(n/t*100);}
+
+  function renderList(){
+    var q=$('#q').value.trim();
+    var arr=K.getAll().filter(function(c){if(!q)return true;var v=c.values||{};return [v.name,v.name_kana,v.project_name,v.address,v.site_address].join(' ').indexOf(q)>=0;});
+    $('#list').innerHTML=arr.map(function(c){var v=c.values||{},r=rate(c);
+      return '<div class="item'+(c.id===curId?' on':'')+'" data-id="'+c.id+'"><b>'+esc(v.name||'(名前未入力)')+' 様</b><small>'+esc(v.project_name||v.site_address||'')+'</small><div class="bar"><i style="width:'+r+'%"></i></div></div>';}).join('')||'<div class="empty" style="padding:20px 0">該当なし</div>';
+    document.querySelectorAll('.item').forEach(function(el){el.onclick=function(){open(el.getAttribute('data-id'));};});
+  }
+
+  function inputHtml(f,val){
+    var id='f_'+f.key, v=val==null?'':val;
+    if(f.type==='select') return '<select id="'+id+'">'+f.options.map(function(o){return '<option'+(String(o)===String(v)?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>';
+    if(f.type==='textarea') return '<textarea id="'+id+'">'+esc(v)+'</textarea>';
+    return '<input id="'+id+'" type="'+(f.type||'text')+'" value="'+esc(v)+'" placeholder="'+esc(f.placeholder||'')+'">';
+  }
+
+  function open(id){
+    curId=id; var c=K.get(id); if(!c){$('#main').innerHTML='<div class="empty">見つかりません</div>';return;}
+    var v=c.values||{}, h='<div class="top"><h2>'+esc(v.name||'(名前未入力)')+' 様</h2><span class="saved" id="saved"></span><button class="btn del" id="btnDel">削除</button></div><div class="rate" id="rate"></div>';
+    K.GROUPS.forEach(function(g,gi){
+      var fs=K.FIELDS.filter(function(f){return f.group===g.id;}); if(!fs.length)return;
+      h+='<section><h3><span class="no">'+String(gi+1).padStart(2,'0')+'</span>'+esc(g.label)+'</h3><div class="grid">'+fs.map(function(f){
+        var blank=(v[f.key]===''||v[f.key]==null);
+        return '<div class="f'+(f.wide?' wide':'')+(blank?' blank':'')+'"><label for="f_'+f.key+'">'+esc(f.label)+(f.required?'<span class="req">必須</span>':'')+'</label>'+inputHtml(f,v[f.key])+'</div>';}).join('')+'</div></section>';
+    });
+    if(K.TOOLS.length) h+='<section><h3><span class="no">'+String(K.GROUPS.length+1).padStart(2,'0')+'</span>このお客様でツールを開く</h3><div class="tools">'+K.TOOLS.map(function(t){return '<a href="'+esc(t.url)+(t.url.indexOf('?')>=0?'&':'?')+'karte='+encodeURIComponent(c.id)+'" target="_blank">'+esc(t.name)+' ↗</a>';}).join('')+'</div></section>';
+    $('#main').innerHTML=h;
+    $('#rate').textContent='入力済み '+rate(c)+'%(薄い赤の欄が未入力)';
+    K.FIELDS.forEach(function(f){var el=$('#f_'+f.key);el.addEventListener('input',onEdit);el.addEventListener('change',onEdit);});
+    $('#btnDel').onclick=function(){if(confirm((v.name||'このお客様')+' 様のカルテを削除しますか？')){K.remove(curId);curId=null;$('#main').innerHTML='<div class="empty">削除しました</div>';renderList();pushSync();}};
+    renderList();
+  }
+
+  function onEdit(e){
+    var c=K.get(curId); if(!c)return;
+    K.FIELDS.forEach(function(f){var el=$('#f_'+f.key),val=el.value;if(f.type==='number'&&val!=='')val=Number(val);c.values[f.key]=val;});
+    // 自動計算欄(例:坪)は、元の値を変えたら計算し直す
+    K.FIELDS.forEach(function(f){if(f.calc&&e&&(f.from||[]).some(function(k){return e.target.id==='f_'+k;})){var r=f.calc(c.values);if(r!==''){c.values[f.key]=r;$('#f_'+f.key).value=r;}}});
+    K.upsert(c);
+    K.FIELDS.forEach(function(f){var b=c.values[f.key]===''||c.values[f.key]==null;$('#f_'+f.key).parentNode.classList.toggle('blank',b);});
+    $('.top h2').textContent=(c.values.name||'(名前未入力)')+' 様';
+    $('#rate').textContent='入力済み '+rate(c)+'%(薄い赤の欄が未入力)';
+    $('#saved').textContent='保存しました';
+    renderList();
+    clearTimeout(saveTimer); saveTimer=setTimeout(pushSync,1500);
+  }
+
+  function pushSync(){
+    if(!K.getToken()){$('#sync').textContent='この端末のみに保存中(設定で同期)';return Promise.resolve();}
+    $('#sync').textContent='同期中…';
+    return K.sync().then(function(r){$('#sync').textContent=r.ok?'同期済み '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):'同期できませんでした:'+r.reason;renderList();if(curId&&!document.activeElement.id.startsWith('f_'))open(curId);});
+  }
+
+  $('#btnNew').onclick=function(){var c=K.upsert({values:{}});$('#q').value='';open(c.id);$('#f_name').focus();};
+  $('#q').oninput=renderList;
+  $('#btnSet').onclick=function(){$('#tok').value=K.getToken();$('#ovSet').classList.add('show');};
+  $('#btnClose').onclick=function(){$('#ovSet').classList.remove('show');};
+  $('#btnTok').onclick=function(){K.setToken($('#tok').value);$('#ovSet').classList.remove('show');pushSync();};
+  $('#btnExp').onclick=function(){var b=new Blob([JSON.stringify(K._readLocal(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='お客様カルテ_バックアップ_'+new Date().toISOString().slice(0,10)+'.json';a.click();};
+  $('#imp').onchange=function(e){var fr=new FileReader();fr.onload=function(){try{var d=JSON.parse(fr.result),l=K._readLocal();l.customers=K._merge(l.customers,d.customers||{});K._writeLocal(l);renderList();pushSync();alert('戻しました');}catch(x){alert('読み込めませんでした');}};fr.readAsText(e.target.files[0]);};
+
+  renderList(); pushSync();
+})();
+</script>
+</body>
+</html>

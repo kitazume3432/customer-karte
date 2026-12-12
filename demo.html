@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>連携サンプル(資金計画書の例)</title>
+<style>
+  body{margin:0;background:#faf7f2;color:#232323;font:14px/1.6 "Yu Gothic","游ゴシック",YuGothic,sans-serif}
+  .in{max-width:720px;margin:0 auto;padding:24px}
+  h1{font-size:18px}
+  .g{display:grid;grid-template-columns:160px 1fr;gap:8px 12px;align-items:center;background:#fff;border:1px solid #e2d8c8;border-radius:8px;padding:16px}
+  input,select{padding:6px 8px;border:1px solid #e2d8c8;border-radius:4px;font:inherit}
+  button{margin-top:16px;background:#AD8A5C;color:#fff;border:0;border-radius:4px;padding:8px 18px;font:inherit;cursor:pointer}
+  #out{margin-top:14px;color:#4f7d4f}
+</style>
+</head>
+<body>
+<div class="in">
+  <h1>資金計画書(連携サンプル)</h1>
+  <p>※既存ツールの入力欄はそのままで、下の数行を足すだけでカルテとつながる例です。</p>
+  <div class="g">
+    <label>お客様名</label><input id="custName">
+    <label>建築地</label><input id="siteAddr">
+    <label>延床面積(坪)</label><input id="tsubo" type="number">
+    <label>契約金額</label><input id="price" type="number">
+    <label>借入先</label><select id="bankSel"><option></option><option>群馬銀行</option><option>東和銀行</option><option>しののめ信用金庫</option><option>フラット35</option></select>
+    <label>借入額</label><input id="loan" type="number">
+    <label>土地代(カルテにない)</label><input id="landPrice" type="number">
+  </div>
+  <button id="btnPdf">PDF出力</button>
+  <div id="out"></div>
+</div>
+
+<script>
+  // もともとツールにある処理(変更なし)
+  document.getElementById('btnPdf').addEventListener('click', function () {
+    document.getElementById('out').textContent = '出力しました:' + document.getElementById('custName').value;
+  });
+</script>
+
+<!-- ▼ ここから下を足すだけで連携 ▼ -->
+<script src="karte-link.js"></script>
+<script>
+  KarteLink.attach({
+    tool: '資金計画書',
+    fill: {
+      '#custName': function (v) { return v.name ? v.name + ' 様' : ''; },   // 加工して入れることもできる
+      '#siteAddr': 'site_address',
+      '#tsubo':    'nobeyuka_tsubo',
+      '#price':    'keiyaku_amount',
+      '#bankSel':  'bank',
+      '#loan':     'loan_amount'
+    },
+    checks: [
+      '土地代を入力しましたか？',
+      '諸費用(登記・火災保険など)を最新の金額にしましたか？'
+    ],
+    guard: ['#btnPdf']
+  });
+</script>
+</body>
+</html>
