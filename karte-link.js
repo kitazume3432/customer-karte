@@ -379,11 +379,14 @@
     });
   }
   var LME_URL_KEY = 'sekiKarte.lmeUrl', LME_TOKEN_KEY = 'sekiKarte.lmeToken';
-  var LME_DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbwMmzccDOlwAroqNGRdUmNpk0v4ZVgeDOR4QG5lwFias20yuToYmNdVfxIXj3Km9mCR/exec';
+  var LME_DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbwMmzccDOlwAroqNGRdUmNpk0v4ZVgeDOR4QG5IwFias20yuToYmNdVfxIXj3Km9mCR/exec';
+  var LME_OLD_ID = 'AKfycbwMmzccDOlwAroqNGRdUmNpk0v4ZVgeDOR4QG5lwFias20yuToYmNdVfxIXj3Km9mCR'; // 以前まちがって入っていたURL(自動で正しいものに直す)
   function lmeSettings(u, t) {
     try {
       if (u !== undefined) { localStorage.setItem(LME_URL_KEY, u.trim()); localStorage.setItem(LME_TOKEN_KEY, (t || '').trim()); }
-      return { url: localStorage.getItem(LME_URL_KEY) || localStorage.getItem('sekiFundingTool_lmeApiUrl') || LME_DEFAULT_URL, token: localStorage.getItem(LME_TOKEN_KEY) || '' };
+      var u0 = localStorage.getItem(LME_URL_KEY) || localStorage.getItem('sekiFundingTool_lmeApiUrl') || LME_DEFAULT_URL;
+      if (u0.indexOf(LME_OLD_ID) >= 0) { u0 = LME_DEFAULT_URL; localStorage.setItem(LME_URL_KEY, u0); }
+      return { url: u0, token: localStorage.getItem(LME_TOKEN_KEY) || '' };
     } catch (e) { return { url: LME_DEFAULT_URL, token: '' }; }
   }
   function lmeSearch(q) {
